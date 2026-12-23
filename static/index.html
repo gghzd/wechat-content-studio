@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>公众号研究台 · 采集与分析</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">析</div>
+      <div class="brand-text">
+        <div class="brand-name">公众号研究台</div>
+        <div class="brand-sub">WeChat Content Studio</div>
+      </div>
+      <button class="side-toggle" id="side-toggle" title="折叠 / 展开侧栏" aria-label="折叠侧栏">‹</button>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-view="dashboard" title="总览">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"/></svg></span><span class="nav-label">总览</span>
+      </button>
+      <button class="nav-item" data-view="accounts" title="公众号">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0H5Z"/></svg></span><span class="nav-label">公众号</span>
+      </button>
+      <button class="nav-item" data-view="articles" title="文章库">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm3 4v2h8V8H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z"/></svg></span><span class="nav-label">文章库</span>
+      </button>
+      <button class="nav-item" data-view="collect" title="采集中心">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M11 4h2v9l3-3 1.4 1.4L12 17.8 6.6 11.4 8 10l3 3V4Zm-6 16h14v2H5v-2Z"/></svg></span><span class="nav-label">采集中心</span>
+      </button>
+      <button class="nav-item" data-view="analytics" title="数据分析">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 19h16v2H4v-2Zm2-2V9h3v8H6Zm5 0V4h3v13h-3Zm5 0v-5h3v5h-3Z"/></svg></span><span class="nav-label">数据分析</span>
+      </button>
+      <button class="nav-item" data-view="metrics" title="互动数据">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.2-8.4C1 9.4 3.2 6 6.7 6c2 0 3.4 1 4.3 2.4l1 1.5 1-1.5C13.9 7 15.3 6 17.3 6 20.8 6 23 9.4 21.2 12.6 19 16.6 12 21 12 21Z"/></svg></span><span class="nav-label">互动数据</span>
+      </button>
+      <button class="nav-item" data-view="tools" title="接口与说明">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.5 3-1.8-.5a6.7 6.7 0 0 0-.6-1.4l.9-1.7-1.6-1.6-1.7.9c-.4-.3-.9-.5-1.4-.6L13.5 3h-3l-.5 1.8c-.5.1-1 .3-1.4.6l-1.7-.9-1.6 1.6.9 1.7c-.3.4-.5.9-.6 1.4L3.5 11v2l1.8.5c.1.5.3 1 .6 1.4l-.9 1.7 1.6 1.6 1.7-.9c.4.3.9.5 1.4.6l.5 1.8h3l.5-1.8c.5-.1 1-.3 1.4-.6l1.7.9 1.6-1.6-.9-1.7c.3-.4.5-.9.6-1.4l1.8-.5v-2Z"/></svg></span><span class="nav-label">接口与说明</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="foot-row"><span class="pill">本地存储</span><span class="ver" id="app-ver">v0.5.0</span></div>
+      <div class="author-line">by 刚刚好知道 · gghzd</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">总览</h1>
+        <p id="page-sub" class="muted">本地公众号文章库与内容研究概况</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="task-chip" id="top-task-chip" hidden title="有采集任务正在进行"><span class="spinner"></span><span id="top-task-text">任务进行中</span></button>
+        <span class="status-chip" id="db-chip">SQLite · 本地</span>
+        <button class="icon-btn" id="theme-btn" title="切换主题">◐</button>
+      </div>
+    </header>
+
+    <!-- ============ 总览 ============ -->
+    <section class="view active" id="view-dashboard">
+      <div class="dash-toolbar">
+        <span class="muted small" id="dash-criteria">爆款：爆款倍数 ≥ 3 · 环比对比上一个等长周期</span>
+        <label class="date-label">时间范围
+          <select class="input input-sm" id="dash-days">
+            <option value="7">近 7 天</option>
+            <option value="30" selected>近 30 天</option>
+            <option value="90">近 90 天</option>
+          </select>
+        </label>
+      </div>
+      <div class="stats-grid stats-5" id="stats-grid"></div>
+
+      <div class="grid-2 dash-main">
+        <div class="card">
+          <div class="card-head">
+            <h2>发文量与阅读表现趋势</h2>
+            <span class="muted small">按文章发布日期统计累计阅读（非当天新增）</span>
+          </div>
+          <div id="trend-line" class="chart-box"></div>
+          <div class="muted small" id="trend-note"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>公众号表现排行</h2>
+            <a class="link" data-goto="accounts">管理全部 →</a>
+          </div>
+          <div id="dash-acc-bars"></div>
+          <div class="muted small dashed-top" id="dash-acc-note"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>爆款文章四象限</h2>
+            <span class="muted small">X / Y 轴可切换 · 点击气泡预览文章</span>
+          </div>
+          <div class="quad-controls">
+            <label>X 轴
+              <select class="input input-sm" id="dash-quad-x">
+                <option value="read" selected>阅读量（对数）</option>
+                <option value="multiple">爆款倍数</option>
+                <option value="ratio">超均值倍数</option>
+              </select>
+            </label>
+            <label>Y 轴
+              <select class="input input-sm" id="dash-quad-y">
+                <option value="share_rate" selected>分享率</option>
+                <option value="fav_rate">收藏率</option>
+                <option value="comment_rate">评论率</option>
+                <option value="like_rate">点赞率</option>
+              </select>
+            </label>
+          </div>
+          <div id="dash-quadrant" class="chart-box quad-box"></div>
+          <div id="dash-quad-legend" class="chart-legend"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>热门选题</h2>
+            <a class="link" data-goto="analytics">全部选题 →</a>
+          </div>
+          <div id="dash-topics"></div>
+          <div class="muted small dashed-top">关键词至少出现在 2 篇文章中；跨账号分析还需覆盖 2 个公众号或出现 ≥3 次。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>今日值得研究</h2>
+          <span class="muted small">当前周期内按爆款倍数排序 · 点击标题预览</span>
+        </div>
+        <div class="table-wrap"><table class="table" id="worth-table"></table></div>
+      </div>
+
+      <details class="card fold-card">
+        <summary>资源与来源统计（媒体数量、互动画像、来源分布、最近入库）</summary>
+        <div class="grid-2 fold-grid">
+          <div>
+            <div class="card-head"><h2>来源分布</h2><span class="muted small">文章如何进入本地库</span></div>
+            <div id="dash-source"></div>
+          </div>
+          <div>
+            <div class="card-head"><h2>互动画像</h2><span class="muted small">已回填互动数据的文章</span></div>
+            <div id="dash-engagement"></div>
+          </div>
+        </div>
+        <div class="card-head" style="margin-top:16px"><h2>最近入库</h2><button class="btn btn-primary btn-sm" data-goto="collect">去采集文章</button></div>
+        <div class="table-wrap"><table class="table" id="recent-table"></table></div>
+      </details>
+    </section>
+
+    <!-- ============ 公众号 ============ -->
+    <section class="view" id="view-accounts">
+      <div class="stats-grid" id="acc-stats"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>已采集公众号</h2>
+          <span class="muted small">点击「画像」查看该号趋势、发文热力图、内容类型与对标对比</span>
+        </div>
+        <div class="table-wrap"><table class="table" id="accounts-table"></table></div>
+      </div>
+    </section>
+
+    <!-- ============ 公众号画像 ============ -->
+    <section class="view" id="view-profile">
+      <div class="profile-top">
+        <button class="btn btn-sm" id="btn-profile-back">← 返回公众号</button>
+        <div class="muted small" id="profile-criteria"></div>
+      </div>
+      <div class="profile-head card" id="profile-head"></div>
+      <div class="stats-grid" id="profile-kpis"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>① 账号表现趋势</h2><span class="muted small">按发布日期 · 阅读 / 中位数 / 发文数</span></div>
+          <div id="profile-trend" class="chart-box"></div>
+          <div class="muted small" id="profile-trend-note"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>② 发文时间热力图</h2><span class="muted small">星期 × 小时 · 颜色深浅表示发文数</span></div>
+          <div class="profile-heat-controls">
+            <label>指标
+              <select class="input input-sm" id="profile-heat-metric">
+                <option value="count">发文数量</option>
+                <option value="median_read">阅读中位数</option>
+                <option value="share_rate">分享率</option>
+              </select>
+            </label>
+          </div>
+          <div id="profile-heatmap"></div>
+          <div class="muted small" id="profile-heat-note"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>③ 内容类型分布</h2><span class="muted small">规则分类 · 篇数与爆款倍数中位数</span></div>
+          <div id="profile-types"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>④ 标题风格分析</h2><span class="muted small">基于有阅读数据的文章</span></div>
+          <div id="profile-title-style"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>⑤ 账号爆款规律</h2><span class="muted small">哪些类型与标题结构更容易超过该号常态</span></div>
+          <div id="profile-observations" class="obs-list"></div>
+          <div id="profile-hot-table"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>⑥ 对标账号对比</h2><span class="muted small">0–100 为相对最高值 · 同时展示原始数据</span></div>
+          <div class="table-wrap"><table class="table" id="profile-compare"></table></div>
+          <div class="muted small" style="margin-top:8px">阅读表现取阅读中位数；稳定性 = 1 / (1 + 阅读量变异系数)，越接近 100 越稳定；爆款率 = 爆款倍数 ≥ 3 的文章占比。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 文章库 ============ -->
+    <section class="view" id="view-articles">
+      <div class="card filter-card">
+        <div class="filters">
+          <input class="input" id="f-q" placeholder="搜索标题 / 作者 / 正文…">
+          <select class="input" id="f-account"><option value="">全部公众号</option></select>
+          <label class="date-label">从 <input class="input" type="date" id="f-from"></label>
+          <label class="date-label">到 <input class="input" type="date" id="f-to"></label>
+          <button class="btn btn-primary" id="btn-search">查询</button>
+          <button class="btn btn-ghost" id="btn-reset">重置</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="batch-bar">
+          <label class="check"><input type="checkbox" id="check-page"> 当页全选</label>
+          <span class="muted" id="sel-count">已选 0 篇</span>
+          <div class="batch-actions">
+            <button class="btn btn-sm btn-primary" id="btn-refresh-metrics">刷新互动数据</button>
+            <details class="dropdown" id="export-menu">
+              <summary class="btn btn-sm">导出 ▾</summary>
+              <div class="dropdown-menu">
+                <button data-export="md,html">Markdown + HTML</button>
+                <button data-export="excel">Excel（含评论表）</button>
+                <button data-export="json">JSON</button>
+                <button data-export="txt">TXT 纯文本</button>
+              </div>
+            </details>
+            <button class="btn btn-sm" id="btn-density" title="切换紧凑 / 标准表格密度">紧凑密度</button>
+            <button class="btn btn-sm btn-danger" id="btn-delete">删除所选</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table class="table articles-table" id="articles-table"></table></div>
+        <div class="pager">
+          <span class="muted small" id="page-info"></span>
+          <div>
+            <button class="btn btn-sm" id="btn-prev">上一页</button>
+            <button class="btn btn-sm" id="btn-next">下一页</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 采集中心 ============ -->
+    <section class="view" id="view-collect">
+      <div class="grid-2 collect-grid">
+        <div class="card">
+          <div class="card-head"><h2>链接采集</h2><span class="muted small">支持任意公众号文章 / 合集链接</span></div>
+          <textarea class="textarea" id="collect-urls" rows="7" placeholder="每行一个链接，例如：&#10;https://mp.weixin.qq.com/s/xxxxxxxx&#10;https://mp.weixin.qq.com/mp/appmsgalbum?__biz=...&amp;album_id=..."></textarea>
+          <div class="option-grid">
+            <label class="check"><input type="checkbox" id="collect-content" checked> 获取正文</label>
+            <label class="check"><input type="checkbox" id="collect-images" checked> 下载正文图片</label>
+            <label class="check"><input type="checkbox" id="collect-videos" checked> 解析视频（记录链接与封面）</label>
+            <label class="check"><input type="checkbox" id="collect-albums" checked> 自动解析合集 / 专辑</label>
+          </div>
+          <div class="form-row">
+            <label class="field-label">单次最多采集</label>
+            <input class="input input-sm" type="number" id="collect-max" value="100" min="1" max="300">
+            <span class="muted small">篇</span>
+          </div>
+          <details class="advanced">
+            <summary>高级：可选访问 Cookie</summary>
+            <p class="muted small">部分文章在普通网络下可能受限。仅当这是你本人正常登录后的会话时填写，Cookie 只随本次请求发送到 mp.weixin.qq.com，不会入库或上传。本工具不会绕过验证码、付费或风控。</p>
+            <textarea class="textarea" id="collect-cookie" rows="2" placeholder="选填，例如：wap_sid2=...; pac_uid=..."></textarea>
+          </details>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="btn-collect">开始采集</button>
+            <button class="btn btn-ghost" id="btn-resolve">仅解析第一个合集链接</button>
+            <span class="muted small" id="collect-hint"></span>
+          </div>
+          <div class="task-progress" id="collect-progress" hidden>
+            <div class="tp-head"><span class="tp-stage" id="collect-p-stage">准备中</span><span class="tp-pct" id="collect-p-pct"></span></div>
+            <div class="progress-track"><div class="progress-fill" id="collect-p-bar"></div></div>
+            <div class="tp-meta"><span id="collect-p-meta"></span><button class="btn btn-sm btn-danger" data-task-cancel="" id="collect-p-cancel" hidden>取消任务</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>采集结果</h2><span class="muted small" id="collect-summary"></span></div>
+          <div id="collect-results" class="result-list">
+            <div class="empty">还没有采集记录。粘贴公开文章链接后点击「开始采集」，进度会实时显示在左侧。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="history-card">
+        <div class="card-head"><h2>公众号历史文章（按时间段）</h2><span class="muted small">需要先配置「互动数据」页的微信会话</span></div>
+        <p class="muted small">粘贴该公众号<b>任意一篇文章链接</b>（短链或长链都行）或它的 <code>__biz</code>（形如 <code>MzI0NTgwMzI2MA==</code>），工具会用当前微信会话翻页拉取该号在指定时间段内发布的全部文章（含每次推送的多图文），再逐篇抓取。只读取你本人会话可见的内容，不绕过验证码或付费。</p>
+        <div class="form-grid hist-form">
+          <label class="span-2">
+            <span>公众号</span>
+            <input class="input" id="hist-source" placeholder="粘贴该号任意一篇文章链接，或填写 __biz（形如 MzI0NTgwMzI2MA==）">
+          </label>
+          <label>
+            <span>起始日期（留空不限）</span>
+            <input class="input" type="date" id="hist-since">
+          </label>
+          <label>
+            <span>结束日期（当天 23:59:59 截止，留空不限）</span>
+            <input class="input" type="date" id="hist-until">
+          </label>
+          <label>
+            <span>最多翻页（每页约 10 篇）</span>
+            <input class="input" type="number" id="hist-pages" value="20" min="1" max="100">
+          </label>
+          <label>
+            <span>最多采集（篇）</span>
+            <input class="input" type="number" id="hist-max" value="100" min="1" max="300">
+          </label>
+        </div>
+        <p class="muted small form-note">翻页会在到达起始日期、没有更多文章或达到「最多翻页」时停止；命中文章超过「最多采集」时只处理最新的 N 篇。</p>
+        <div class="option-grid">
+          <label class="check"><input type="checkbox" id="hist-content" checked> 获取正文</label>
+          <label class="check"><input type="checkbox" id="hist-images" checked> 下载正文图片</label>
+          <label class="check"><input type="checkbox" id="hist-videos" checked> 解析视频（记录链接与封面）</label>
+        </div>
+        <div class="form-actions">
+          <button class="btn" id="btn-hist-preview">仅预览文章列表</button>
+          <button class="btn btn-primary" id="btn-hist-collect">抓取文章</button>
+          <span class="muted small" id="hist-hint"></span>
+        </div>
+        <div class="task-progress" id="hist-progress" hidden>
+          <div class="tp-head"><span class="tp-stage" id="hist-p-stage">准备中</span><span class="tp-pct" id="hist-p-pct"></span></div>
+          <div class="progress-track"><div class="progress-fill" id="hist-p-bar"></div></div>
+          <div class="tp-meta"><span id="hist-p-meta"></span><button class="btn btn-sm btn-danger" data-task-cancel="" id="hist-p-cancel" hidden>取消任务</button></div>
+        </div>
+        <div id="hist-result" class="result-list" style="margin-top:12px">
+          <div class="empty">先点「仅预览文章列表」确认时间范围和篇数，再点「抓取文章」。翻页与逐篇抓取之间有 1–2 秒间隔；公众号历史接口依赖会话里的 key / pass_ticket，过期后回电脑版微信重开一篇文章即可刷新会话。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>任务记录</h2>
+          <div class="row-actions"><span class="muted small">服务重启后任务记录会清空，已入库数据不受影响</span><button class="btn btn-sm btn-ghost" id="btn-tasks-refresh">刷新</button></div>
+        </div>
+        <div id="task-list-full" class="task-list"><div class="empty">暂无任务</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>使用提示</h2></div>
+        <ul class="tips">
+          <li><strong>任意公众号：</strong>链接采集与历史文章抓取都不限于自己的公众号；公开文章直接粘贴链接，历史文章需先在「互动数据」页准备微信会话。</li>
+          <li><strong>采集内容可选：</strong>取消「获取正文」只保存标题、作者、摘要、发布时间与互动数据；取消「下载图片」不落盘图片；「解析视频」会记录视频 vid、播放链接与封面（微信文章视频通常无法直接下载 mp4，只保存引用）。</li>
+          <li><strong>合集 / 专辑：</strong>粘贴 <code>mp.weixin.qq.com/mp/appmsgalbum</code> 链接，工具会先解析其中文章再逐篇采集（单次有数量上限）。</li>
+          <li><strong>进度与取消：</strong>任务在后台线程运行，右下角会持续显示总进度；可随时取消，未开始的条目会标记为取消。离开页面后任务仍在本地服务中继续。</li>
+          <li><strong>互动数据：</strong>阅读 / 赞 / 推荐（原在看）/ 留言需要「互动数据」页的本人微信会话；历史抓取会自动绑定每篇文章的 token 并回填页面可见指标。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 数据分析 ============ -->
+    <section class="view" id="view-analytics">
+      <div class="card filter-card">
+        <div class="filters">
+          <label class="date-label">时间范围
+            <select class="input input-sm" id="an-days">
+              <option value="0" selected>全部</option>
+              <option value="7">近 7 天</option>
+              <option value="30">近 30 天</option>
+              <option value="90">近 90 天</option>
+            </select>
+          </label>
+          <label class="date-label">公众号
+            <select class="input input-sm" id="an-account"><option value="">全部公众号</option></select>
+          </label>
+          <button class="btn btn-sm btn-primary" id="btn-an-refresh">刷新分析</button>
+          <span class="muted small">分析基于本地库文章与互动快照；统计口径见各面板说明</span>
+        </div>
+        <div class="subtabs" id="an-tabs">
+          <button class="subtab active" data-atan="hot">爆款发现</button>
+          <button class="subtab" data-atan="quadrant">四象限</button>
+          <button class="subtab" data-atan="small">小号爆款</button>
+          <button class="subtab" data-atan="growth">阅读增长趋势</button>
+          <button class="subtab" data-atan="share">分享率分析</button>
+          <button class="subtab" data-atan="topics">选题研究</button>
+        </div>
+      </div>
+
+      <!-- 爆款发现 -->
+      <div class="an-panel active" id="an-panel-hot">
+        <div class="an-controls">
+          <label>最低阅读 <input class="input input-sm" type="number" id="hot-min-read" value="0" min="0"></label>
+          <label>最低爆款倍数 <input class="input input-sm" type="number" id="hot-min-multiple" value="0" min="0" step="0.5"></label>
+          <label>排序
+            <select class="input input-sm" id="hot-sort">
+              <option value="multiple">爆款倍数</option>
+              <option value="hot">综合爆款指数</option>
+              <option value="read">阅读量</option>
+              <option value="ratio">超均值倍数</option>
+              <option value="engagement">互动率</option>
+              <option value="share">分享率</option>
+            </select>
+          </label>
+          <button class="btn btn-sm btn-primary" id="btn-hot-run">重新分析</button>
+        </div>
+        <div id="hot-kpis" class="kpi-row"></div>
+        <div class="card grade-card">
+          <div class="card-head"><h2>爆款分级与类型分布</h2><span class="muted small" id="hot-criteria"></span></div>
+          <div id="hot-grades" class="grade-row"></div>
+          <div id="hot-types" class="chips"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>爆款排行</h2><span class="muted small">倍数相同按阅读排序 · 低可信度样本会标注</span></div>
+          <div class="table-wrap"><table class="table" id="hot-table"></table></div>
+        </div>
+      </div>
+
+      <!-- 四象限 -->
+      <div class="an-panel" id="an-panel-quadrant">
+        <div class="an-controls">
+          <label>X 轴
+            <select class="input input-sm" id="quad-x">
+              <option value="read" selected>阅读量（对数坐标）</option>
+              <option value="multiple">爆款倍数</option>
+              <option value="ratio">超均值倍数</option>
+            </select>
+          </label>
+          <label>Y 轴
+            <select class="input input-sm" id="quad-y">
+              <option value="share_rate" selected>分享率</option>
+              <option value="fav_rate">收藏率</option>
+              <option value="comment_rate">评论率</option>
+              <option value="like_rate">点赞率</option>
+            </select>
+          </label>
+          <label>最低阅读 <input class="input input-sm" type="number" id="quad-min-read" value="0" min="0"></label>
+          <button class="btn btn-sm btn-primary" id="btn-quad-run">重新分析</button>
+          <span class="muted small">气泡大小 = 收藏量 · 颜色 = 公众号 · 悬停看完整数据 · 点击气泡预览</span>
+        </div>
+        <div id="quad-kpis" class="kpi-row"></div>
+        <div class="card">
+          <div class="card-head"><h2>阅读 × 传播四象限</h2><span class="muted small" id="quad-criteria"></span></div>
+          <div id="quad-scatter" class="chart-box quad-box"></div>
+          <div id="quad-legend" class="chart-legend"></div>
+        </div>
+      </div>
+
+      <!-- 小号爆款 -->
+      <div class="an-panel" id="an-panel-small">
+        <div class="an-controls">
+          <label>阅读中位数上限 <input class="input input-sm" type="number" id="small-max-avg" value="5000" min="0" step="500"></label>
+          <label>爆款倍数 ≥ <input class="input input-sm" type="number" id="small-multiple" value="2" min="1" step="0.5"></label>
+          <label>最低单篇阅读 <input class="input input-sm" type="number" id="small-min-read" value="100" min="0" step="50"></label>
+          <label>分享率 ≥ % <input class="input input-sm" type="number" id="small-min-share" value="0" min="0" step="0.5"></label>
+          <label>账号最少样本 <input class="input input-sm" type="number" id="small-min-articles" value="2" min="1" max="50"></label>
+          <label class="check"><input type="checkbox" id="small-dedupe" checked> 排除重复转载</label>
+          <button class="btn btn-sm btn-primary" id="btn-small-run">重新分析</button>
+        </div>
+        <div class="muted small an-note">“小号”在口径上是<strong>低阅读基线账号</strong>（历史阅读中位数较低），阅读基线低不等于粉丝少。命中条件：单篇阅读 ≥ 该号阅读中位数 × 倍数。</div>
+        <div id="small-kpis" class="kpi-row"></div>
+        <div id="small-cards" class="insight-grid"></div>
+        <div class="card">
+          <div class="card-head"><h2>低阅读基线账号池</h2><span class="muted small">中位数低于阈值且样本数达标；样本 <10 篇标注低可信度</span></div>
+          <div class="table-wrap"><table class="table" id="small-pool-table"></table></div>
+        </div>
+      </div>
+
+      <!-- 阅读增长趋势 -->
+      <div class="an-panel" id="an-panel-growth">
+        <div id="growth-kpis" class="kpi-row"></div>
+        <div class="muted small an-note" id="growth-criteria"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>① 发文表现趋势</h2><span class="muted small">按发布日期 · 当天发布文章的累计阅读</span></div>
+            <div id="growth-publish-chart" class="chart-box"></div>
+            <div class="muted small" id="growth-publish-note"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>② 实际阅读增长趋势</h2><span class="muted small">按采样日期 · 相邻快照的阅读增量</span></div>
+            <div id="growth-actual-chart" class="chart-box"></div>
+            <div class="muted small" id="growth-actual-note"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>增长排行</h2><span class="muted small">同一篇文章至少 2 次快照才可计算；暂无数据时显示「—」</span></div>
+          <div class="table-wrap"><table class="table" id="growth-table"></table></div>
+        </div>
+      </div>
+
+      <!-- 分享率分析 -->
+      <div class="an-panel" id="an-panel-share">
+        <div class="an-controls">
+          <label>排行榜最低阅读 <input class="input input-sm" type="number" id="share-min-read" value="100" min="0" step="50"></label>
+          <button class="btn btn-sm btn-primary" id="btn-share-run">重新分析</button>
+        </div>
+        <div id="share-kpis" class="kpi-row"></div>
+        <div class="card scope-card">
+          <div class="card-head"><h2>统计口径与分母</h2><span class="muted small">各模块分别统计了多少篇文章</span></div>
+          <div id="share-scope"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>各公众号分享率</h2><span class="muted small" id="share-acc-note">全部有阅读文章 · 分享数 / 阅读数</span></div>
+            <div id="share-acc-bars"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>阅读量级与分享率</h2><span class="muted small" id="share-level-note">达到最低阅读的样本</span></div>
+            <div id="share-levels"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>分享率分布</h2><span class="muted small" id="share-bucket-note">仅统计达到最低阅读的文章</span></div>
+          <div id="share-buckets"></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><h2>分享率最高</h2><span class="muted small">分享率 = 分享 / 阅读 · 仅达到最低阅读的样本</span></div>
+            <div class="table-wrap"><table class="table" id="share-rate-table"></table></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>分享数最多</h2><span class="muted small">绝对分享量 · 仅达到最低阅读的样本</span></div>
+            <div class="table-wrap"><table class="table" id="share-count-table"></table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 选题研究 -->
+      <div class="an-panel" id="an-panel-topics">
+        <div class="an-controls">
+          <label>关键词最少出现篇数 <input class="input input-sm" type="number" id="topics-min-count" value="2" min="1" max="20"></label>
+          <button class="btn btn-sm btn-primary" id="btn-topics-run">重新分析</button>
+          <span class="muted small">单次出现的词不再称为“高频词”；全部账号视角下还需覆盖 2 个公众号或出现 ≥3 次</span>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>选题洞察</h2><span class="muted small" id="topics-stats"></span></div>
+          <p id="topics-summary" class="topics-summary"></p>
+          <div class="muted small" id="topics-note"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head"><h2>高频选题</h2><span class="muted small">按文章数与账号覆盖</span></div>
+            <div id="topics-frequent" class="mini-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>高表现选题</h2><span class="muted small">按爆款倍数中位数</span></div>
+            <div id="topics-performance" class="mini-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>上升选题</h2><span class="muted small">近 7 天 vs 此前 7 天</span></div>
+            <div id="topics-rising" class="mini-table"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>关键词词云（筛选后）</h2><span class="muted small">悬停查看出现篇数 / 覆盖账号 / 中位倍数</span></div>
+          <div id="topics-keywords" class="chips"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>标题模式</h2><span class="muted small">至少出现 2 次的标题表达与平均阅读</span></div>
+          <div id="topics-patterns"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>爆款文章参考</h2><span class="muted small">按爆款倍数排序（≥3）· 点击标题可预览</span></div>
+          <div class="table-wrap"><table class="table" id="topics-articles"></table></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>本地规则引擎选题建议</h2><span class="muted small">基于达标关键词、爆款倍数与标题模式生成 · 属于相关性提示</span></div>
+          <div id="topics-suggestions" class="suggestion-grid"></div>
+        </div>
+        <div class="card ai-card">
+          <div class="card-head"><h2>大模型选题报告（可选）</h2><span class="pill">OpenAI 兼容接口</span></div>
+          <p class="muted small">默认完全本地分析，不调用任何外部服务。如需更完整的选题研究报告，可填写你自己的 OpenAI 兼容接口（如 DeepSeek、通义、OpenAI 等），API Key 只保存在本机数据库，不回显。大模型输出中的因果表述也需自行判断。</p>
+          <div class="form-grid">
+            <label><span>Base URL</span><input class="input" id="ai-base" placeholder="https://api.openai.com/v1" autocomplete="off"></label>
+            <label><span>模型</span><input class="input" id="ai-model" placeholder="gpt-4o-mini" autocomplete="off"></label>
+            <label><span>API Key</span><input class="input" id="ai-key" type="password" placeholder="留空表示保持已保存的 Key" autocomplete="off"></label>
+            <label><span>当前 Key</span><input class="input" id="ai-key-state" disabled value="未配置"></label>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-sm" id="btn-ai-save">保存配置</button>
+            <button class="btn btn-sm btn-ghost" id="btn-ai-clear">清除 Key</button>
+            <span class="sep"></span>
+            <button class="btn btn-primary btn-sm" id="btn-ai-run">生成 AI 选题报告</button>
+            <span class="muted small" id="ai-status"></span>
+          </div>
+          <div id="ai-output" class="ai-output" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 互动数据 ============ -->
+    <section class="view" id="view-metrics">
+      <div class="card">
+        <div class="card-head">
+          <h2>微信会话状态</h2>
+          <div class="row-actions">
+            <button class="btn btn-sm" id="btn-cap-reload">刷新状态</button>
+            <button class="btn btn-sm btn-danger" id="btn-cap-clear">清除会话</button>
+          </div>
+        </div>
+        <div id="cap-session" class="session-grid"><div class="empty">加载中…</div></div>
+        <p class="muted small">会话（Cookie / pass_ticket / appmsg_token 等）只保存在本机 SQLite 的 config 表里，只用于向 mp.weixin.qq.com 请求文章页和互动数据接口，不经过任何第三方服务器，随时可以一键清除。页面默认只显示会话状态，不展示敏感参数值。</p>
+      </div>
+
+      <div class="grid-2 metrics-grid">
+        <div class="card">
+          <div class="card-head"><h2>方式一：本地抓包捕获（推荐）</h2><span class="pill">mitmproxy</span></div>
+          <ol class="steps">
+            <li>启动抓包助手（在项目目录的终端中运行，保持窗口开着）：
+              <pre class="code" id="cap-start-cmd">加载中…</pre>
+              <button class="btn btn-sm" id="btn-copy-cap-cmd">复制启动命令</button>
+            </li>
+            <li>浏览器打开 <code>http://mitm.it</code>，下载并安装 <b>mitmproxy 根证书</b>，并在 macOS「钥匙串访问 → 系统」中将该证书设为「始终信任」。</li>
+            <li>把当前网络的系统代理设为 <code>127.0.0.1:8899</code>（HTTP 与 HTTPS 都设），例如：
+              <pre class="code" id="cap-proxy-cmd">networksetup -setwebproxy "Wi-Fi" 127.0.0.1 8899
+networksetup -setsecurewebproxy "Wi-Fi" 127.0.0.1 8899</pre>
+            </li>
+            <li>在<b>电脑版微信</b>里打开任意一篇公众号文章（或刷新已打开的文章）。抓包助手会自动保存会话，并记录这篇文章的 <code>appmsg_token</code>（微信按文章发放 token，只有记录过 token 的文章才能刷新指标）；文章不在库里会自动入库；微信页面若发出 <code>getappmsgext</code> / 评论接口，其响应也会被直接解析入库。</li>
+            <li>抓完后关闭抓包窗口，并关闭系统代理：
+              <pre class="code">networksetup -setwebproxystate "Wi-Fi" off
+networksetup -setsecurewebproxystate "Wi-Fi" off</pre>
+            </li>
+          </ol>
+          <p class="muted small">网络服务名可用 <code>networksetup -listallnetworkservices</code> 查看，常见为「Wi-Fi」。<b>每篇文章需要在电脑版微信里打开过一次</b>（抓包助手保持运行）才会记录它的 appmsg_token；想刷新哪篇，就在微信里打开哪篇，再回到下方刷新。抓完记得关掉系统代理。</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>方式二：粘贴 cURL / 原始请求</h2><span class="pill">无需安装</span></div>
+          <p class="muted small">用任意抓包工具（Charles、Proxyman、Stream、浏览器 DevTools 等）抓到电脑版微信的请求后，复制为 cURL 粘贴到这里。Charles 里右键请求 → <b>Copy cURL Request</b> 即可（Cookie 头里微信客户端常用逗号/分号混排，均已兼容）。推荐抓 <code>mp/getappmsgext</code>（返回阅读数据，且能绑定该文章的 token），或微信里打开文章时的文章页请求（URL 带 <code>appmsg_token</code>、Cookie 带 <code>wap_sid2</code>）：</p>
+          <textarea class="textarea" id="cap-curl" rows="7" placeholder="curl 'https://mp.weixin.qq.com/mp/getappmsgext?...' -H 'Cookie: wap_sid2=...; wxuin=...' --data-raw '...'"></textarea>
+          <div class="form-actions">
+            <button class="btn btn-primary" id="btn-cap-import">导入会话</button>
+            <span class="muted small" id="cap-import-hint"></span>
+          </div>
+          <div id="cap-import-result" class="result-list" style="margin-top:12px"></div>
+          <p class="muted small" style="margin-top:10px">导入后只显示脱敏后的字段名与掩码；原始 Cookie 不会回显，只保存在本机。也支持原始 HTTP 请求文本（Request 原文）。</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>第二步：刷新文章互动数据</h2><span class="muted small">阅读 / 赞 / 推荐（原在看）/ 留言数 / 评论内容</span></div>
+        <div class="form-row">
+          <label class="field-label">范围</label>
+          <select class="input input-sm" id="metrics-scope">
+            <option value="all">最近 N 篇文章</option>
+            <option value="selected">文章库中已选文章</option>
+          </select>
+          <label class="field-label">N</label>
+          <input class="input input-sm" type="number" id="metrics-limit" value="20" min="1" max="300">
+          <label class="check"><input type="checkbox" id="metrics-comments" checked> 同时抓评论</label>
+          <button class="btn btn-primary" id="btn-metrics-refresh">开始刷新</button>
+          <span class="muted small" id="metrics-hint"></span>
+        </div>
+        <p class="muted small">微信的 <code>appmsg_token</code> 按文章发放：已记录 token 的文章直接调用 getappmsgext / appmsg_comment（不再重复请求文章页）；没在微信里打开过的文章会提示「缺少 appmsg_token」且不发请求。请求间隔 1.2–2.4 秒。若提示 session_expired，回电脑版微信重新打开目标文章即可；连续多篇过期会自动停止，避免触发验证码。也可以在「文章库」勾选文章后点「刷新互动数据」，或在文章预览里单篇刷新。</p>
+        <div class="task-progress" id="metrics-progress" hidden>
+          <div class="tp-head"><span class="tp-stage" id="metrics-p-stage">准备中</span><span class="tp-pct" id="metrics-p-pct"></span></div>
+          <div class="progress-track"><div class="progress-fill" id="metrics-p-bar"></div></div>
+          <div class="tp-meta"><span id="metrics-p-meta"></span><button class="btn btn-sm btn-danger" data-task-cancel="" id="metrics-p-cancel" hidden>取消任务</button></div>
+        </div>
+        <div id="metric-results" class="result-list" style="margin-top:12px"></div>
+      </div>
+    </section>
+
+    <!-- ============ 接口与说明 ============ -->
+    <section class="view" id="view-tools">
+      <div class="card">
+        <div class="card-head"><h2>微信公众号官方接口</h2><span class="pill">仅自己的公众号</span></div>
+        <p class="muted">使用你自己的 AppID / AppSecret 调用官方接口，同步已发布文章（含正文）和阅读互动数据。凭据只用于调用 <code>api.weixin.qq.com</code>，不会写入数据库。需在公众平台后台把当前公网 IP 加入「IP 白名单」。</p>
+        <div class="form-grid">
+          <label><span>AppID</span><input class="input" id="off-appid" placeholder="wx..." autocomplete="off"></label>
+          <label><span>AppSecret</span><input class="input" id="off-secret" type="password" placeholder="AppSecret" autocomplete="off"></label>
+          <label><span>公众号名称（本地显示用）</span><input class="input" id="off-account" placeholder="我的公众号"></label>
+          <label><span>同步文章上限</span><input class="input" id="off-max" type="number" value="500" min="1" max="1000"></label>
+        </div>
+        <div class="form-row">
+          <label class="check"><input type="checkbox" id="off-images"> 同时下载正文图片到本地</label>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" id="btn-off-sync">同步已发布文章</button>
+          <span class="sep"></span>
+          <label class="field-label">近</label>
+          <select class="input input-sm" id="off-days"><option value="1">1 天</option><option value="7" selected>7 天</option><option value="3">3 天</option></select>
+          <button class="btn" id="btn-off-stats">同步互动数据</button>
+          <span class="muted small" id="off-hint"></span>
+        </div>
+        <div id="off-result" class="result-list"></div>
+        <p class="muted small" style="margin-top:10px">官方接口只覆盖你自己授权的公众号；其他公众号请用「采集中心」的链接采集或历史文章抓取。</p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>接入 AI 客户端（MCP）</h2><span class="pill">stdio</span></div>
+          <p class="muted">把下面这段配置加入支持 MCP 的客户端（Claude Desktop、Cursor 等）的配置文件中，AI 即可检索和读取本地文章库。</p>
+          <pre class="code" id="mcp-config">加载中…</pre>
+          <button class="btn btn-primary btn-sm" id="btn-copy-mcp">复制配置</button>
+          <p class="muted small">配置里的 Python 路径和脚本路径已自动按本机绝对路径生成。数据只在本机 SQLite 中读取。</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>可用工具</h2></div>
+          <div class="tool-list">
+            <div class="tool"><code>collector_status</code><span>库状态、文章/图片数量、导出目录</span></div>
+            <div class="tool"><code>accounts_list</code><span>已采集公众号列表与统计</span></div>
+            <div class="tool"><code>articles_search</code><span>按公众号/关键词/日期检索文章</span></div>
+            <div class="tool"><code>article_content</code><span>按 id 或标题取正文（Markdown），含阅读/赞/推荐/评论数</span></div>
+            <div class="tool"><code>article_comments</code><span>按 id 或标题取已抓取的评论与回复</span></div>
+            <div class="tool"><code>stats_daily</code><span>近 N 天每日发文统计</span></div>
+          </div>
+          <div class="muted small" id="mcp-paths"></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>这个工具做什么</h2></div>
+          <ul class="tips">
+            <li>把<strong>任意公众号</strong>的公开文章抓回本地：标题、作者、公众号、发布时间、正文、图片、视频引用与摘要；可选只保存元数据。</li>
+            <li>用<strong>本人微信会话</strong>（本地抓包捕获或粘贴 cURL）拉取任意公众号文章的<strong>阅读、赞、推荐、评论数、评论内容</strong>，并保留历史快照。</li>
+            <li>按时间段批量抓取任意公众号的历史文章；用<strong>官方接口</strong>同步自己公众号的已发布文章与互动数据。</li>
+            <li>本地 SQLite 建库，支持检索、统计、公众号画像、文章管理、分析（爆款倍数与分级、爆款类型、四象限、小号爆款、阅读增长、分享率、选题研究）、导出与 MCP 查询。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>边界与安全</h2></div>
+          <ul class="tips">
+            <li><strong>默认不碰微信客户端流量。</strong>只有你在「互动数据」页主动启动本地抓包助手（需要临时设置系统代理并信任 mitmproxy 根证书）或粘贴 cURL 时，才会用你的微信会话去请求 <code>mp.weixin.qq.com</code>；不抓包、不导入就没有任何此类流量。</li>
+            <li><strong>没有云端。</strong>所有文章、指标、评论、会话都只存在本机 <code>data/</code>；会话与 AI Key 可一键清除。AI 选题报告仅在你主动点击生成且配置了接口时才会访问你填写的大模型服务。</li>
+            <li><strong>不绕过</strong>验证码、付费内容或平台风控；受限页面、过期会话如实报错，由你决定是否重新获取会话。</li>
+            <li><strong>请自担频率与账号风险：</strong>刷新已内置 1.2–2.4 秒随机间隔，仍建议少量多次；采集与导出请遵守平台规则与著作权，仅用于个人备份或获授权内容。</li>
+            <li><strong>分析结论是相关性提示：</strong>爆款倍数、四象限、选题与拆解均由本地规则引擎计算，不代表因果关系；样本不足时会明确标注低可信度。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>数据与命令</h2></div>
+        <div class="kv"><span>数据目录</span><code>data/collector.db</code>、<code>data/media/</code>、<code>data/exports/</code></div>
+        <div class="kv"><span>启动方式</span><code>./start.sh</code> / Windows <code>start.bat</code> / <code>python run.py</code>；抓包助手 <code>./capture.sh</code> / <code>capture.bat</code></div>
+        <div class="kv"><span>技术栈</span>Python 3 · FastAPI · SQLite · httpx · BeautifulSoup · markdownify · openpyxl · jieba</div>
+        <div class="kv"><span>作者</span>刚刚好知道（gghzd）· 英文名 Gavin</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 全局任务浮窗 -->
+<div class="task-dock" id="task-dock" hidden>
+  <div class="dock-head">
+    <span class="dock-title" id="dock-title">任务</span>
+    <span class="dock-pct" id="dock-pct">0%</span>
+  </div>
+  <div class="progress-track sm"><div class="progress-fill" id="dock-bar"></div></div>
+  <div class="dock-meta">
+    <span id="dock-stage"></span>
+    <button class="icon-action" id="dock-open">查看任务</button>
+  </div>
+</div>
+
+<div class="drawer-mask" id="drawer-mask"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <div class="muted small" id="drawer-account"></div>
+      <h2 id="drawer-title">文章预览</h2>
+      <div class="muted small" id="drawer-meta"></div>
+    </div>
+    <button class="icon-btn" id="drawer-close" aria-label="关闭">✕</button>
+  </div>
+  <div class="drawer-tabs" id="drawer-tabs">
+    <button class="tab active" data-tab="html">渲染正文</button>
+    <button class="tab" data-tab="md">Markdown</button>
+    <button class="tab" data-tab="comments" id="drawer-comments-tab">评论</button>
+    <button class="tab" data-tab="insight">数据分析</button>
+    <button class="tab" data-tab="similar">相似文章</button>
+  </div>
+  <div class="drawer-body">
+    <div id="drawer-extra" class="drawer-extra"></div>
+    <div id="drawer-html" class="article-render"></div>
+    <pre id="drawer-md" class="article-md" hidden></pre>
+    <div id="drawer-comments" class="comments-panel" hidden></div>
+    <div id="drawer-insight" class="insight-panel" hidden></div>
+    <div id="drawer-similar" class="similar-panel" hidden></div>
+  </div>
+  <div id="drawer-refresh-result" class="drawer-refresh-result"></div>
+  <div class="drawer-foot">
+    <button class="btn btn-sm btn-primary" data-drawer-export="md">导出 Markdown</button>
+    <button class="btn btn-sm" data-drawer-export="html">导出 HTML</button>
+    <button class="btn btn-sm" data-drawer-export="json">导出 JSON</button>
+    <button class="btn btn-sm" id="drawer-refresh">刷新互动数据</button>
+    <button class="btn btn-sm btn-danger" id="drawer-delete">删除</button>
+    <a class="btn btn-sm btn-ghost" id="drawer-origin" target="_blank" rel="noopener">打开原文 ↗</a>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+# 本地运行环境
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# 本地数据：文章库、公众号、会话 Cookie（config 表）、快照、评论、图片、日志、导出
+# 仓库不包含任何数据库或会话信息；首次运行会自动创建 data/ 目录
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+logs/
+exports/
+media/
+
+# 本地密钥 / 环境变量
+.env
+.env.*
+
+# 早期文档资料（可能含个人会话截图、复盘文章与导出文件，不随仓库分发）
+docs/*.docx
+docs/*.md
+docs/*.png
+docs/*.miora
+docs/*.pdf
+docs/shots/*.png
+
+# 编辑器与系统文件
+.idea/
+.vscode/
+*.swp
