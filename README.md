@@ -1,8 +1,16 @@
-# 公众号研究台 · WeChat Content Studio（v0.5.0）
+# 公众号研究台 · WeChat Content Studio
 
-> **作者：刚刚好知道（gghzd）**　·　英文名：**Gavin**
->
+<p>
+  <img alt="version" src="https://img.shields.io/badge/version-v0.5.0-245C49">
+  <img alt="python" src="https://img.shields.io/badge/Python-3.10%2B-245C49">
+  <img alt="local" src="https://img.shields.io/badge/数据-只留在本机-245C49">
+  <img alt="platform" src="https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Docker-245C49">
+  <img alt="author" src="https://img.shields.io/badge/作者-刚刚好知道-245C49">
+</p>
+
 > 一个完全本地运行的公众号文章采集、互动数据回填与内容研究工具。
+>
+> 作者：**刚刚好知道**（GitHub：[@gghzd](https://github.com/gghzd) · 英文名 Gavin）　|　公众号：**刚刚好知道**
 
 把公众号文章与关键互动数据收回自己的电脑，再用一套**口径透明**的分析方法回答几个问题：
 
@@ -13,11 +21,18 @@
 
 没有云端、没有授权码、没有设备绑定、没有水印；所有数据、会话、导出都在本机 `data/` 目录。
 
+![公众号研究台演示动图：总览、公众号画像、爆款发现、四象限、选题研究、分享率分析](docs/shots/v050/demo.gif)
+
+这是总览、公众号画像、爆款发现、阅读 × 传播四象限、选题研究和分享率分析的实际界面。完整逐页截图在[界面截图](#界面截图)。
+
+这个工具是我自己研究公众号内容和选题时一点点攒出来的，从最初只能抓文章，到后来补上互动数据、爆款倍数和画像，功能还会继续更新。**新版本、使用教程和踩坑记录会首发在公众号「刚刚好知道」**，这个号平时主要写 AI 应用与工作方法，感兴趣的话欢迎关注；觉得工具好用，点个 Star 就是对我最大的鼓励。
+
 ---
 
 ## 目录
 
 - [功能亮点](#功能亮点)
+- [界面截图](#界面截图)
 - [v0.5.0 更新（对照《优化建议》）](#v050-更新对照优化建议)
 - [快速开始](#快速开始)
 - [界面与功能](#界面与功能)
@@ -29,8 +44,7 @@
 - [测试](#测试)
 - [安全、隐私与使用边界](#安全隐私与使用边界)
 - [已知限制与诚实说明](#已知限制与诚实说明)
-- [文档与截图](#文档与截图)
-- [作者](#作者)
+- [写在最后：关于作者](#写在最后关于作者)
 
 ---
 
@@ -49,6 +63,41 @@
 | 导出 | Markdown + HTML、TXT、JSON、Excel（含评论表）、批量 ZIP；「导出 ▾」下拉一键选择 |
 | MCP | 6 个只读工具，供 AI 客户端读取本地文章库 |
 | 后台任务 | 采集 / 历史抓取 / 互动刷新均为后台任务：总进度、当前篇目、成功失败数、实时日志、可取消 |
+
+---
+
+## 界面截图
+
+> 以下均为 v0.5.0 实机截图，仅使用作者本人公众号的演示数据；点击任意图片可查看原图。
+
+| 总览 | 公众号画像 |
+|:---:|:---:|
+| <a href="docs/shots/v050/01-dashboard.png"><img src="docs/shots/v050/01-dashboard.png" width="420" alt="总览"></a> | <a href="docs/shots/v050/02-profile.png"><img src="docs/shots/v050/02-profile.png" width="420" alt="公众号画像"></a> |
+| 五张核心指标 + 趋势 / 排行 / 四象限 / 今日值得研究 | 表现趋势、发文时间热力图、内容类型、标题风格、对标对比 |
+
+| 爆款发现 | 阅读 × 传播四象限 |
+|:---:|:---:|
+| <a href="docs/shots/v050/03-hot.png"><img src="docs/shots/v050/03-hot.png" width="420" alt="爆款发现"></a> | <a href="docs/shots/v050/04-quadrant.png"><img src="docs/shots/v050/04-quadrant.png" width="420" alt="四象限"></a> |
+| 爆款倍数、六级分级、五类爆款类型与可信度标注 | 气泡 = 收藏量，颜色 = 公众号，中位数分界，点击预览 |
+
+| 低阅读基线账号 | 发文表现 vs 实际阅读增长 |
+|:---:|:---:|
+| <a href="docs/shots/v050/05-small.png"><img src="docs/shots/v050/05-small.png" width="420" alt="低阅读基线账号"></a> | <a href="docs/shots/v050/06-growth.png"><img src="docs/shots/v050/06-growth.png" width="420" alt="增长趋势"></a> |
+| 以阅读中位数为基线，支持样本数 / 分享率过滤与标题去重 | 两种趋势分开看，无多次快照时显示「—」而不是 0 |
+
+| 分享率分析 | 选题研究 |
+|:---:|:---:|
+| <a href="docs/shots/v050/07-share.png"><img src="docs/shots/v050/07-share.png" width="420" alt="分享率分析"></a> | <a href="docs/shots/v050/08-topics.png"><img src="docs/shots/v050/08-topics.png" width="420" alt="选题研究"></a> |
+| 各模块统计口径与分母透明可见 | 高频 / 高表现 / 上升选题、关键词与标题模式 |
+
+| 文章库 | 互动数据 |
+|:---:|:---:|
+| <a href="docs/shots/v050/09-articles.png"><img src="docs/shots/v050/09-articles.png" width="420" alt="文章库"></a> | <a href="docs/shots/v050/10-metrics.png"><img src="docs/shots/v050/10-metrics.png" width="420" alt="互动数据"></a> |
+| 筛选、分页、跨页勾选、导出下拉与紧凑密度 | 会话敏感参数默认折叠脱敏，可一键清除 |
+
+截图源文件位于 `docs/shots/v050/`；跨平台与容器部署说明见 [DEPLOY.md](DEPLOY.md)。
+
+> 仓库不提交 `data/` 目录：文章库、公众号列表、微信会话（Cookie / appmsg_token）、指标快照、评论、图片和日志都只保留在本地，首次运行会自动创建并初始化。
 
 ---
 
@@ -406,31 +455,16 @@ wechat-article-collector/
 
 ---
 
-## 文档与截图
+## 写在最后：关于作者
 
-- `docs/shots/v050/` —— v0.5.0 实机截图（仅使用作者本人公众号的演示数据，不含其他账号、本机路径或会话参数）：
-  - `01-dashboard.png` 总览
-  - `02-profile.png` 公众号画像
-  - `03-hot.png` 爆款发现（倍数 / 分级 / 类型）
-  - `04-quadrant.png` 阅读 × 传播四象限
-  - `05-small.png` 低阅读基线账号
-  - `06-growth.png` 发文表现 vs 实际阅读增长
-  - `07-share.png` 分享率分析（含口径与分母）
-  - `08-topics.png` 选题研究
-  - `09-articles.png` 文章库
-  - `10-metrics.png` 互动数据（敏感参数折叠）
-- [DEPLOY.md](DEPLOY.md) —— 跨平台与容器部署说明
+我是**刚刚好知道**（GitHub [@gghzd](https://github.com/gghzd)，英文名 **Gavin**）。
 
-> 仓库不提交 `data/` 目录：其中的文章库、公众号列表、微信会话（Cookie / appmsg_token）、指标快照、评论、图片和日志都只保留在本地；首次运行会自动创建并初始化。
+平时喜欢研究公众号的内容、选题和增长，也喜欢把反复要做的事情做成顺手的小工具。这个项目最早只是我给自己搭的一个「选题工作台」：想看清楚一个号自己的常态是什么、哪篇算真的爆、哪些选题值得继续写。后来越补越多，就有了现在的采集、互动数据、爆款倍数、四象限、公众号画像和选题研究。
 
----
+如果你也在做公众号，或者单纯对内容分析感兴趣，欢迎来公众号找我：
 
-## 作者
+- **微信公众号：刚刚好知道** —— 在微信里搜一搜「刚刚好知道」就能找到。这个号主要写 **AI 应用与工作方法**，也会发像这个项目一样的动手复盘和工具实测；这个工具的后续更新、使用教程和口径调整会优先发在公众号里。
+- **GitHub：[@gghzd](https://github.com/gghzd)** —— 如果这个项目帮到了你，欢迎 Star、Fork，或者提 Issue 告诉我你想要的分析口径；也欢迎在公众号后台留言交流。
+- 使用与分享时请保留作者署名与来源，谢谢。
 
-**刚刚好知道**（英文简写 **gghzd**，英文名 **Gavin**）
-
-- 项目：公众号研究台 · WeChat Content Studio
-- 版本：v0.5.0
-- 界面与接口中的作者署名：`刚刚好知道（gghzd）`
-
-如果这个工具对你有帮助，欢迎在本地继续扩展分析口径；使用与分享时请保留作者署名与来源。
+> 关注公众号「刚刚好知道」，一起研究那些值得写、也值得被看见的内容。
