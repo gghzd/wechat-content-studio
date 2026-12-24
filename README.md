@@ -5,6 +5,7 @@
   <img alt="python" src="https://img.shields.io/badge/Python-3.10%2B-245C49">
   <img alt="local" src="https://img.shields.io/badge/数据-只留在本机-245C49">
   <img alt="platform" src="https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Docker-245C49">
+  <img alt="license" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-245C49">
   <img alt="author" src="https://img.shields.io/badge/作者-刚刚好知道-245C49">
 </p>
 
@@ -45,6 +46,8 @@
 - [测试](#测试)
 - [安全、隐私与使用边界](#安全隐私与使用边界)
 - [已知限制与诚实说明](#已知限制与诚实说明)
+- [支持作者](#支持作者)
+- [许可证与商业授权](#许可证与商业授权)
 - [写在最后：关于作者](#写在最后关于作者)
 
 ---
@@ -433,6 +436,10 @@ wechat-article-collector/
 ├── capture.sh / capture.bat   # 一键启动抓包助手
 ├── Dockerfile / docker-compose.yml / DEPLOY.md
 ├── CHANGELOG.md               # 功能更新说明
+├── LICENSE                    # PolyForm Noncommercial License 1.0.0
+├── COMMERCIAL.md              # 商业授权说明
+├── SPONSOR.md                 # 自愿赞赏方式
+├── .github/FUNDING.yml        # GitHub 赞助入口
 ├── collector/
 │   ├── config.py              # 路径、端口、版本与作者常量
 │   ├── db.py                  # SQLite 建表 / 迁移、快照、评论、级联删除
@@ -449,7 +456,9 @@ wechat-article-collector/
 │   └── mcp_server.py          # MCP 工具实现
 ├── static/                    # 原生 HTML / CSS / JS（八视图 + 纯 SVG 图表）、P005 品牌网站图标
 ├── tests/                     # pytest
-└── docs/shots/v051/           # 界面截图（仅含作者本人公众号的演示数据）
+└── docs/
+    ├── shots/v051/            # 界面截图（仅含作者本人公众号的演示数据）
+    └── sponsor/wechat-pay.jpg # 微信赞赏收款码
 ```
 
 技术栈：Python 3 · FastAPI · uvicorn · httpx · BeautifulSoup / lxml · markdownify · openpyxl · jieba · SQLite；可选 mitmproxy。
@@ -500,6 +509,32 @@ wechat-article-collector/
 
 ---
 
+## 支持作者
+
+这个工具会继续免费提供给个人与个人创作者使用。如果它确实帮你节省了时间、找到了选题，欢迎自愿赞赏支持后续维护与更新——**赞赏完全自愿，不影响任何功能、更新与使用**。
+
+<p>
+  <a href="SPONSOR.md"><img src="docs/sponsor/wechat-pay.jpg" alt="微信支付收款码（收款方：刚刚好知道）" width="260"></a>
+</p>
+
+- 微信扫码即可，收款方显示为「刚刚好知道（**刚）」，是作者本人；
+- 赞赏不是购买商业授权，商业用途请看 [商业授权说明](COMMERCIAL.md)；
+- 不想赞赏也欢迎点个 Star、把项目分享给需要的朋友，或提 Issue 告诉我你想要的分析口径。
+
+---
+
+## 许可证与商业授权
+
+本项目采用 **[PolyForm Noncommercial License 1.0.0](LICENSE)**（源码公开、非 OSI 开源）：
+
+- **免费**：个人学习、研究、兴趣项目，以及个人创作者运营自己公众号的选题与分析（含流量主、赞赏、广告等平台分成）；
+- **需要商业授权**：企业或团队内部使用、代运营 / 咨询 / 培训、转售、打包进付费产品或服务、去除署名后再分发等；
+- **保留署名**：分发本软件或其修改版时，请保留 `LICENSE`、`Required Notice` 与作者署名（刚刚好知道 / gghzd）。
+
+商业授权的适用范围与联系方式见 [COMMERCIAL.md](COMMERCIAL.md)。对外交付内容只包含仓库中已实现的功能。
+
+---
+
 ## 写在最后：关于作者
 
 我是**刚刚好知道**（GitHub [@gghzd](https://github.com/gghzd)，英文名 **Gavin**）。
@@ -510,6 +545,6 @@ wechat-article-collector/
 
 - **微信公众号：刚刚好知道** —— 在微信里搜一搜「刚刚好知道」就能找到。这个号主要写 **AI 应用与工作方法**，也会发像这个项目一样的动手复盘和工具实测；这个工具的后续更新、使用教程和口径调整会优先发在公众号里。
 - **GitHub：[@gghzd](https://github.com/gghzd)** —— 如果这个项目帮到了你，欢迎 Star、Fork，或者提 Issue 告诉我你想要的分析口径；也欢迎在公众号后台留言交流。
-- 使用与分享时请保留作者署名与来源，谢谢。
+- 使用与分享时请保留作者署名与来源；个人与个人创作者可免费使用，商业用途请先看[商业授权说明](COMMERCIAL.md)。
 
 > 关注公众号「刚刚好知道」，一起研究那些值得写、也值得被看见的内容。
