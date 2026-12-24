@@ -4,7 +4,7 @@
 
 | 方式 | 适用场景 | 需要什么 | 一条命令 |
 |---|---|---|---|
-| A. 本地一键启动 | 个人电脑日常使用（推荐） | Python 3.10+ | macOS/Linux：`./start.sh`；Windows：双击 `start.bat` |
+| A. 本地一键启动 | 个人电脑日常使用（推荐） | Python 3.10+ | macOS/Linux：`./start.sh`；Windows：先双击 `install.bat` 一键安装，之后双击 `start.bat` 或桌面快捷方式 |
 | B. Docker Compose | NAS / 小主机 / 服务器长期运行 | Docker + Docker Compose | `docker compose up -d --build` |
 | C. 手动启动 | 已有自己的 Python 环境 / 二次开发 | Python 3.10+ | `pip install -r requirements.txt && python -m uvicorn app:app --port 8765` |
 
@@ -13,6 +13,18 @@
 ---
 
 ## A. 本地一键启动（macOS / Linux / Windows）
+
+### 0. Windows 一键安装（推荐）
+
+双击项目目录里的 `install.bat`（需要 64 位 Python 3.10+；没装时脚本会尝试用 `winget` 安装 Python 3.12，或打开官方下载页）：
+
+- 自动创建 `.venv`，安装 `requirements.txt` + `requirements-capture.txt`（含抓包助手 `mitmproxy`）；官方源失败会自动改用清华镜像重试；
+- 生成 `~/.mitmproxy/mitmproxy-ca-cert.cer` 根证书；
+- 在桌面创建「公众号研究台」「公众号研究台（抓包助手）」两个快捷方式（图标使用 `static/favicon.ico`）；
+- 询问是否把根证书装进「当前用户 → 受信任的根证书颁发机构」：不需要管理员权限，选 Y 后教程 3.1 可直接跳过；选 N 则按教程 3.1 手动导入；
+- 可选参数：`install.bat --mirror https://pypi.tuna.tsinghua.edu.cn/simple`、`--no-shortcuts`、`--trust-cert`（不问直接信任根证书）、`--no-trust-cert`、`--no-launch`；删除已安装的根证书：`.venv\Scripts\python.exe install.py --untrust-cert`。
+
+装完后双击桌面「公众号研究台」即可，不需要再手动执行 `start.bat` 装依赖。以下 1–5 节是手动配置方式（macOS / Linux 与自定义场景同样适用）。
 
 ### 1. 装 Python
 
@@ -30,7 +42,7 @@
   ```
   脚本不可执行时用 `chmod +x start.sh capture.sh && ./start.sh`，或直接 `python3 run.py`。
 - **Windows**
-  双击 `start.bat`（或在终端执行）。等价于 `py -3 run.py`。
+  已执行过一键安装的，直接双击桌面「公众号研究台」；也可以双击 `start.bat`（或在终端执行）。等价于 `py -3 run.py`。
 
 首次启动会自动创建 `.venv`、安装依赖（约 1–3 分钟，需要联网），然后启动服务并**自动打开浏览器**。
 

@@ -67,6 +67,7 @@
 | 导出 | Markdown + HTML、TXT、JSON、Excel（含评论表）、批量 ZIP；「导出 ▾」下拉一键选择 |
 | MCP | 6 个只读工具，供 AI 客户端读取本地文章库 |
 | 后台任务 | 采集 / 历史抓取 / 互动刷新均为后台任务：总进度、当前篇目、成功失败数、实时日志、可取消 |
+| Windows 一键安装 | 双击 `install.bat` 自动创建虚拟环境、安装核心依赖与抓包助手 `mitmproxy`、生成抓包根证书、创建桌面快捷方式；可选把根证书装进当前用户受信任根，不需要管理员权限 |
 
 ---
 
@@ -114,6 +115,7 @@
 - **网站图标**：按 P005 品牌规范（「刚刚好知道」F 版头像：薄荷绿底、深蓝冷帽与红檐、弯眼笑脸、蓝色卫衣）新增 `static/favicon.svg`，并导出 `favicon.ico`（16 / 32 / 48）、16 / 32 PNG、`apple-touch-icon.png`、`icon-192 / 512` 与 `site.webmanifest`；侧栏品牌标记同步使用该图标。
 - **「互动数据」页更名为「数据同步」**：统一导航、页面标题与引导文案；页面职责不变（微信会话配置 + 刷新阅读 / 赞 / 推荐 / 评论数据），操作按钮仍叫「刷新互动数据」。
 - **Windows 证书与代理配置指引**：应用内「数据同步」页新增可折叠的 Windows 详细步骤（证书导入、系统代理、抓完恢复、常见问题）；`/api/capture/status` 按平台返回可复制的代理开关命令；`DEPLOY.md` 与下文「快速开始」补充完整 Windows 配置说明。
+- **Windows 一键安装**：新增 `install.bat` + `install.py`，双击完成虚拟环境、核心依赖与 `mitmproxy` 安装、生成抓包根证书、创建桌面快捷方式，并可选择把根证书装进当前用户受信任根（无需管理员权限）；支持官方源失败自动改用清华镜像与 `--untrust-cert` 移除证书。
 
 其他：版本号更新至 v0.5.1，README 与界面截图同步刷新。
 
@@ -204,10 +206,12 @@
 
 环境要求：macOS / Linux / Windows，Python 3.10+（也可用 Docker）。
 
+**Windows 首次使用：双击 `install.bat` 一键安装**（约 2–5 分钟）：自动创建 `.venv`、装齐核心依赖与抓包助手 `mitmproxy`、生成抓包根证书，并在桌面创建「公众号研究台」「公众号研究台（抓包助手）」两个快捷方式；还会询问是否把 mitmproxy 根证书装进**当前用户**的受信任根证书颁发机构（不需要管理员权限，之后可用 `.venv\Scripts\python.exe install.py --untrust-cert` 删除）。没装 Python 时，脚本会尝试用 `winget` 自动安装或打开官方下载页。
+
 ```bash
 cd wechat-article-collector
 ./start.sh            # macOS / Linux：启动 http://127.0.0.1:8765，首次自动建 venv、装依赖并打开浏览器
-# Windows：双击 start.bat（或执行 py -3 run.py）
+# Windows：跑过一次 install.bat 后，双击桌面「公众号研究台」或 start.bat（或执行 py -3 run.py）
 # Docker：docker compose up -d --build
 ```
 
@@ -217,12 +221,12 @@ cd wechat-article-collector
 
 ```bash
 ./capture.sh          # macOS / Linux：监听 127.0.0.1:8899，被动捕获电脑版微信打开文章时的数据
-# Windows：双击 capture.bat（或执行 .\capture.bat）
+# Windows：双击 capture.bat（或执行 .\capture.bat）；一键安装后双击桌面「公众号研究台（抓包助手）」
 ```
 
 #### Windows 抓包：证书与代理配置
 
-Windows 需要把 mitmproxy 根证书装进 **受信任的根证书颁发机构**，并临时打开系统代理：
+Windows 需要把 mitmproxy 根证书装进 **受信任的根证书颁发机构**，并临时打开系统代理（已用 `install.bat` 并选 Y 信任根证书的，可直接从第 3 步开始）：
 
 1. **启动抓包助手**：双击项目目录里的 `capture.bat`（首次会自动在 `.venv` 安装 `mitmproxy`），保持窗口运行并等待出现监听 `127.0.0.1:8899`。
 2. **导入根证书**：按 `Win + S` 搜索 PowerShell，右键以管理员身份运行，执行：
@@ -436,6 +440,7 @@ wechat-article-collector/
 ├── run.py / capture.py        # 跨平台启动器
 ├── start.sh / start.bat       # 一键启动
 ├── capture.sh / capture.bat   # 一键启动抓包助手
+├── install.bat / install.py   # Windows 一键安装（虚拟环境、依赖、抓包证书、桌面快捷方式）
 ├── Dockerfile / docker-compose.yml / DEPLOY.md
 ├── CHANGELOG.md               # 功能更新说明
 ├── LICENSE                    # PolyForm Noncommercial License 1.0.0
