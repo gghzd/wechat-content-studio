@@ -247,6 +247,8 @@ Windows 需要把 mitmproxy 根证书装进 **受信任的根证书颁发机构*
 完整步骤、命令与常见问题（证书不受信任、抓不到微信请求、端口占用等）见 [DEPLOY.md 的 Windows 章节](DEPLOY.md#5-windows抓包证书与系统代理配置)。
 
 > 不想配置代理和证书时，可以直接在「数据同步」页粘贴电脑版微信请求的 cURL 导入会话。
+>
+> 第一次操作？照着 [10 分钟抓包教程](docs/10分钟抓包教程.md) 一步步做：6 个步骤都写了「看到什么算成功」，附 14 条排错表和一页纸速查。
 
 数据目录：
 
@@ -457,6 +459,7 @@ wechat-article-collector/
 ├── static/                    # 原生 HTML / CSS / JS（八视图 + 纯 SVG 图表）、P005 品牌网站图标
 ├── tests/                     # pytest
 └── docs/
+    ├── 10分钟抓包教程.md      # 首次配置抓包的分步教程（Windows 为主，附 macOS / Linux 速查）
     ├── shots/v051/            # 界面截图（仅含作者本人公众号的演示数据）
     └── sponsor/wechat-pay.jpg # 微信赞赏收款码
 ```

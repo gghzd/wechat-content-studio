@@ -27,6 +27,7 @@ media/
 # 早期文档资料（可能含个人会话截图、复盘文章与导出文件，不随仓库分发）
 docs/*.docx
 docs/*.md
+!docs/10分钟抓包教程.md
 docs/*.png
 docs/*.miora
 docs/*.pdf
