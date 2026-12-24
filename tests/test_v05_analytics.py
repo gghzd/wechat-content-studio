@@ -1,5 +1,6 @@
-"""Tests for v0.5.0: hot multiple / grading / types, quadrant, growth separation,
-topics qualification, low-baseline pool, account profile, article insight and new API routes."""
+"""Tests for v0.5.x: hot multiple / grading / types, quadrant, growth separation,
+topics qualification, low-baseline pool, account profile, article insight, new API routes
+and v0.5.1 site icon / page rename / capture help."""
 import os
 import tempfile
 import time
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if "WX_COLLECTOR_DATA" not in os.environ:
     os.environ["WX_COLLECTOR_DATA"] = tempfile.mkdtemp(prefix="wxc_v05_")
 
-from collector import analytics, db  # noqa: E402
+from collector import analytics, config, db  # noqa: E402
 
 db.init_db()
 
@@ -470,7 +471,7 @@ def test_v05_api_routes():
     assert r.status_code == 200
     data = r.json()
     app_info = data["app"]
-    assert app_info["version"] == "0.5.0"
+    assert app_info["version"] == config.APP_VERSION
     assert app_info["author_name"] == "刚刚好知道"
     assert app_info["author_handle"] == "gghzd"
     assert app_info["author_name_en"] == "Gavin"
@@ -531,6 +532,15 @@ def test_v05_api_routes():
 
     r = client.get("/")
     assert r.status_code == 200
-    assert "公众号研究台" in r.text and "v0.5.0" in r.text and "刚刚好知道" in r.text
+    assert "公众号研究台" in r.text and f"v{config.APP_VERSION}" in r.text and "刚刚好知道" in r.text
+    # v0.5.1: renamed nav page and P005-branded site icon.
+    assert "数据同步" in r.text and "/static/favicon.svg" in r.text and "apple-touch-icon" in r.text
+    for asset in ("/static/favicon.svg", "/static/favicon.ico", "/static/apple-touch-icon.png",
+                  "/static/site.webmanifest"):
+        ar = client.get(asset)
+        assert ar.status_code == 200 and len(ar.content) > 100, asset
+    # capture help carries platform proxy commands (used by the in-app guide).
+    help_proxy = client.get("/api/capture/status").json()["proxy"]
+    assert help_proxy.get("proxy_on_cmd") and help_proxy.get("proxy_off_cmd")
 
     db.delete_account(acc)

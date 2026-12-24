@@ -52,9 +52,76 @@ Windows 在 `start.bat` 后加参数即可：`start.bat --port 9000`。
 - macOS / Linux：`./capture.sh`（可加端口参数 `./capture.sh 8899`）
 - Windows：双击 `capture.bat`
 
-首次会安装 `mitmproxy` 到 `.venv`；随后按界面「互动数据」页的步骤信任证书、把系统 HTTP/HTTPS 代理指向 `127.0.0.1:8899`，在微信里打开任意文章即可。**用完请关闭系统代理。**
+首次会安装 `mitmproxy` 到 `.venv`；随后按界面「数据同步」页的步骤信任证书、把系统 HTTP/HTTPS 代理指向 `127.0.0.1:8899`，在微信里打开任意文章即可。**用完请关闭系统代理。**
 
-> 不想装代理也可以：在「互动数据」页粘贴电脑版微信请求的 cURL（Charles / Proxyman / DevTools 均可）导入会话，然后手动点「刷新互动数据」。
+> 不想装代理也可以：在「数据同步」页粘贴电脑版微信请求的 cURL（Charles / Proxyman / DevTools 均可）导入会话，然后手动点「刷新互动数据」。
+
+### 5. Windows：抓包证书与系统代理配置
+
+Windows 使用 `capture.bat` 时，需要把 mitmproxy 根证书装进 **「受信任的根证书颁发机构」**，并把 Windows 系统代理临时指向 `127.0.0.1:8899`。全部操作只影响本机，用完请恢复。
+
+**① 启动抓包助手**
+
+双击项目目录里的 `capture.bat`（也可以在 PowerShell 中执行 `cd 你的项目路径; .\capture.bat`）。首次会自动在 `.venv` 安装 `mitmproxy`（需要联网，约 1–3 分钟），窗口出现监听 `127.0.0.1:8899` 后保持运行。
+
+**② 安装并信任 mitmproxy 根证书（二选一）**
+
+- 方式 A（推荐，直接导入本机证书文件）：按 `Win + S` 搜索「PowerShell」，右键「以管理员身份运行」，执行：
+
+  ```powershell
+  Import-Certificate -FilePath "$env:USERPROFILE\.mitmproxy\mitmproxy-ca-cert.cer" -CertStoreLocation Cert:\LocalMachine\Root
+  ```
+
+  首次启动抓包助手后，证书文件通常位于 `C:\Users\<你的用户名>\.mitmproxy\mitmproxy-ca-cert.cer`。
+- 方式 B（通过 mitm.it 下载）：先完成第 ③ 步打开代理，再用 Edge / Chrome 访问 `http://mitm.it`，下载 Windows 证书；双击 `mitmproxy-ca-cert.cer` →「安装证书」→「本地计算机」→「将所有的证书都放入下列存储」→ 浏览选择 **受信任的根证书颁发机构** → 完成并确认安全警告。
+
+> 不要装到「个人」或「受信任的发布者」：否则浏览器和微信仍会报证书不受信任。火狐浏览器使用独立证书库，需要在「设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构」中单独导入同一份 `.cer`。
+
+**③ 设置 Windows 系统代理**
+
+图形界面：打开「设置 → 网络和 Internet → 代理 → 手动设置代理」，打开「使用代理服务器」，地址填 `127.0.0.1`、端口填 `8899`，点击保存。
+
+也可以在 PowerShell 中执行（当前用户）：
+
+```powershell
+$k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+Set-ItemProperty $k ProxyEnable 1
+Set-ItemProperty $k ProxyServer '127.0.0.1:8899'
+```
+
+验证代理是否生效：
+
+```powershell
+curl.exe -x http://127.0.0.1:8899 http://mitm.it
+```
+
+能返回 mitm.it 页面即说明代理正常。也可以在浏览器访问 `http://mitm.it` 确认证书已生效（能正常打开证书下载页）。
+
+**④ 在电脑版微信中捕获会话**
+
+保持抓包窗口运行、系统代理开启，打开电脑版微信，在任意公众号文章中打开或刷新一次；抓包窗口出现 `mp.weixin.qq.com` 请求后，回到研究台的「数据同步」页点「刷新状态」，看到「会话可用」即可。若微信没有流量，可完全退出微信后重新打开，再试一次。
+
+**⑤ 抓完恢复系统（建议每次用完都做）**
+
+1. 关闭抓包窗口（或按 `Ctrl + C` 结束 `capture.bat` 进程）。
+2. 关闭系统代理：在「设置 → 代理」关闭「使用代理服务器」；或执行：
+
+   ```powershell
+   Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0
+   ```
+
+3. 删除根证书（避免长期信任抓包证书）：按 `Win + R` 输入 `certlm.msc` 回车 →「受信任的根证书颁发机构 → 证书」→ 找到 mitmproxy 相关证书，右键删除。
+
+**Windows 常见问题**
+
+| 现象 | 处理 |
+|---|---|
+| 浏览器提示证书不受信任 / `NET::ERR_CERT_AUTHORITY_INVALID` | 证书没有装到「受信任的根证书颁发机构」；重新按第 ② 步导入到本地计算机的「受信任的根证书颁发机构」 |
+| `Import-Certificate` 提示找不到文件 | 先启动一次 `capture.bat` 让 mitmproxy 生成证书；或改用第 ② 步方式 B 通过 `http://mitm.it` 下载 |
+| 微信打开文章抓不到请求 | 确认抓包窗口仍在运行、系统代理已保存；关闭微信重开；检查是否被其他代理软件（Clash、公司 VPN 等）接管；访问 `http://mitm.it` 自检代理是否通畅 |
+| `curl.exe` 提示不是内部命令 | 使用 Windows 10/11 自带的 PowerShell 执行 `curl.exe`，不要用旧版 cmd 中的 `curl` 别名；或直接在浏览器验证 |
+| 端口 8899 被占用 | 关闭占用程序（如其他 mitmproxy / 代理工具）后重新双击 `capture.bat`；必要时修改 `capture.bat 9000` 并同步修改代理端口 |
+| 公司电脑没有管理员权限 | 无法导入本地计算机根证书时，可导入「当前用户」的受信任根证书颁发机构（`Cert:\CurrentUser\Root`）；若仍被策略限制，改用「粘贴 cURL」方式导入会话，不需要证书与代理 |
 
 ---
 
@@ -151,5 +218,5 @@ data/
 | 依赖安装慢 / 失败 | 检查网络；可先 `python run.py --reinstall`；国内网络可自行给 pip 配镜像源（`pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple`） |
 | Windows 双击 `start.bat` 闪退 | 在 cmd 里进入项目目录执行 `start.bat` 查看报错；多为未安装 Python 或版本 < 3.10 |
 | 抓包助手装不上 | 需要能访问 PyPI；或改用「粘贴 cURL」方式导入会话，核心功能不受影响 |
-| Docker 里历史文章抓取失败会话过期 | 会话有 15–30 分钟时效：在电脑版微信重新打开一篇文章刷新抓包会话，或在「互动数据」页导入新的 cURL |
+| Docker 里历史文章抓取失败会话过期 | 会话有 15–30 分钟时效：在电脑版微信重新打开一篇文章刷新抓包会话，或在「数据同步」页导入新的 cURL |
 | 需要让手机 / 另一台电脑访问 | 改 `--host 0.0.0.0` 或 compose 端口映射，**仅在可信内网使用**，或走 SSH 端口转发 |

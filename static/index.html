@@ -4,13 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>公众号研究台 · 采集与分析</title>
+<meta name="description" content="公众号研究台：完全本地运行的公众号文章采集、互动数据回填与内容研究工具。">
+<meta name="theme-color" content="#245C49">
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/static/favicon-16.png" type="image/png" sizes="16x16">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/static/site.webmanifest">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-mark">析</div>
+      <div class="brand-mark"><img src="/static/favicon.svg" alt="刚刚好知道 · 公众号研究台" width="34" height="34"></div>
       <div class="brand-text">
         <div class="brand-name">公众号研究台</div>
         <div class="brand-sub">WeChat Content Studio</div>
@@ -33,15 +41,15 @@
       <button class="nav-item" data-view="analytics" title="数据分析">
         <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 19h16v2H4v-2Zm2-2V9h3v8H6Zm5 0V4h3v13h-3Zm5 0v-5h3v5h-3Z"/></svg></span><span class="nav-label">数据分析</span>
       </button>
-      <button class="nav-item" data-view="metrics" title="互动数据">
-        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.2-8.4C1 9.4 3.2 6 6.7 6c2 0 3.4 1 4.3 2.4l1 1.5 1-1.5C13.9 7 15.3 6 17.3 6 20.8 6 23 9.4 21.2 12.6 19 16.6 12 21 12 21Z"/></svg></span><span class="nav-label">互动数据</span>
+      <button class="nav-item" data-view="metrics" title="数据同步">
+        <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7Zm0 12a5 5 0 0 1-5-5H5a7 7 0 0 0 7 7v3l5-4-5-4v3Z"/></svg></span><span class="nav-label">数据同步</span>
       </button>
       <button class="nav-item" data-view="tools" title="接口与说明">
         <span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8.5 3-1.8-.5a6.7 6.7 0 0 0-.6-1.4l.9-1.7-1.6-1.6-1.7.9c-.4-.3-.9-.5-1.4-.6L13.5 3h-3l-.5 1.8c-.5.1-1 .3-1.4.6l-1.7-.9-1.6 1.6.9 1.7c-.3.4-.5.9-.6 1.4L3.5 11v2l1.8.5c.1.5.3 1 .6 1.4l-.9 1.7 1.6 1.6 1.7-.9c.4.3.9.5 1.4.6l.5 1.8h3l.5-1.8c.5-.1 1-.3 1.4-.6l1.7.9 1.6-1.6-.9-1.7c.3-.4.5-.9.6-1.4l1.8-.5v-2Z"/></svg></span><span class="nav-label">接口与说明</span>
       </button>
     </nav>
     <div class="sidebar-foot">
-      <div class="foot-row"><span class="pill">本地存储</span><span class="ver" id="app-ver">v0.5.0</span></div>
+      <div class="foot-row"><span class="pill">本地存储</span><span class="ver" id="app-ver">v0.5.1</span></div>
       <div class="author-line">by 刚刚好知道 · gghzd</div>
     </div>
   </aside>
@@ -305,7 +313,7 @@
       </div>
 
       <div class="card" id="history-card">
-        <div class="card-head"><h2>公众号历史文章（按时间段）</h2><span class="muted small">需要先配置「互动数据」页的微信会话</span></div>
+        <div class="card-head"><h2>公众号历史文章（按时间段）</h2><span class="muted small">需要先配置「数据同步」页的微信会话</span></div>
         <p class="muted small">粘贴该公众号<b>任意一篇文章链接</b>（短链或长链都行）或它的 <code>__biz</code>（形如 <code>MzI0NTgwMzI2MA==</code>），工具会用当前微信会话翻页拉取该号在指定时间段内发布的全部文章（含每次推送的多图文），再逐篇抓取。只读取你本人会话可见的内容，不绕过验证码或付费。</p>
         <div class="form-grid hist-form">
           <label class="span-2">
@@ -361,11 +369,11 @@
       <div class="card">
         <div class="card-head"><h2>使用提示</h2></div>
         <ul class="tips">
-          <li><strong>任意公众号：</strong>链接采集与历史文章抓取都不限于自己的公众号；公开文章直接粘贴链接，历史文章需先在「互动数据」页准备微信会话。</li>
+          <li><strong>任意公众号：</strong>链接采集与历史文章抓取都不限于自己的公众号；公开文章直接粘贴链接，历史文章需先在「数据同步」页准备微信会话。</li>
           <li><strong>采集内容可选：</strong>取消「获取正文」只保存标题、作者、摘要、发布时间与互动数据；取消「下载图片」不落盘图片；「解析视频」会记录视频 vid、播放链接与封面（微信文章视频通常无法直接下载 mp4，只保存引用）。</li>
           <li><strong>合集 / 专辑：</strong>粘贴 <code>mp.weixin.qq.com/mp/appmsgalbum</code> 链接，工具会先解析其中文章再逐篇采集（单次有数量上限）。</li>
           <li><strong>进度与取消：</strong>任务在后台线程运行，右下角会持续显示总进度；可随时取消，未开始的条目会标记为取消。离开页面后任务仍在本地服务中继续。</li>
-          <li><strong>互动数据：</strong>阅读 / 赞 / 推荐（原在看）/ 留言需要「互动数据」页的本人微信会话；历史抓取会自动绑定每篇文章的 token 并回填页面可见指标。</li>
+          <li><strong>互动数据：</strong>阅读 / 赞 / 推荐（原在看）/ 留言需要「数据同步」页的本人微信会话；历史抓取会自动绑定每篇文章的 token 并回填页面可见指标。</li>
         </ul>
       </div>
     </section>
@@ -601,7 +609,7 @@
       </div>
     </section>
 
-    <!-- ============ 互动数据 ============ -->
+    <!-- ============ 数据同步（原互动数据） ============ -->
     <section class="view" id="view-metrics">
       <div class="card">
         <div class="card-head">
@@ -619,22 +627,37 @@
         <div class="card">
           <div class="card-head"><h2>方式一：本地抓包捕获（推荐）</h2><span class="pill">mitmproxy</span></div>
           <ol class="steps">
-            <li>启动抓包助手（在项目目录的终端中运行，保持窗口开着）：
+            <li>启动抓包助手（在项目目录的终端 / PowerShell 中运行，保持窗口开着；首次会自动安装 mitmproxy）：
               <pre class="code" id="cap-start-cmd">加载中…</pre>
               <button class="btn btn-sm" id="btn-copy-cap-cmd">复制启动命令</button>
             </li>
-            <li>浏览器打开 <code>http://mitm.it</code>，下载并安装 <b>mitmproxy 根证书</b>，并在 macOS「钥匙串访问 → 系统」中将该证书设为「始终信任」。</li>
-            <li>把当前网络的系统代理设为 <code>127.0.0.1:8899</code>（HTTP 与 HTTPS 都设），例如：
-              <pre class="code" id="cap-proxy-cmd">networksetup -setwebproxy "Wi-Fi" 127.0.0.1 8899
-networksetup -setsecurewebproxy "Wi-Fi" 127.0.0.1 8899</pre>
+            <li>安装并信任 <b>mitmproxy 根证书</b>：先按下面的步骤打开代理，再访问 <code>http://mitm.it</code> 下载证书安装；macOS 还需在「钥匙串访问 → 系统」里设为「始终信任」；<b>Windows 的证书导入步骤见下方折叠说明</b>。</li>
+            <li>把系统代理设为 <code>127.0.0.1:8899</code>（HTTP 与 HTTPS 都指向它）。Windows 可在「设置 → 网络和 Internet → 代理 → 手动设置代理」中填写地址 <code>127.0.0.1</code>、端口 <code>8899</code> 并打开开关。本机可复制的命令：
+              <pre class="code" id="cap-proxy-cmd">加载中…</pre>
             </li>
             <li>在<b>电脑版微信</b>里打开任意一篇公众号文章（或刷新已打开的文章）。抓包助手会自动保存会话，并记录这篇文章的 <code>appmsg_token</code>（微信按文章发放 token，只有记录过 token 的文章才能刷新指标）；文章不在库里会自动入库；微信页面若发出 <code>getappmsgext</code> / 评论接口，其响应也会被直接解析入库。</li>
             <li>抓完后关闭抓包窗口，并关闭系统代理：
-              <pre class="code">networksetup -setwebproxystate "Wi-Fi" off
-networksetup -setsecurewebproxystate "Wi-Fi" off</pre>
+              <pre class="code" id="cap-proxy-off-cmd">加载中…</pre>
             </li>
           </ol>
-          <p class="muted small">网络服务名可用 <code>networksetup -listallnetworkservices</code> 查看，常见为「Wi-Fi」。<b>每篇文章需要在电脑版微信里打开过一次</b>（抓包助手保持运行）才会记录它的 appmsg_token；想刷新哪篇，就在微信里打开哪篇，再回到下方刷新。抓完记得关掉系统代理。</p>
+          <details class="advanced guide-box">
+            <summary>Windows 证书与代理配置详细步骤（点击展开）</summary>
+            <ol class="steps" style="margin-top:10px">
+              <li><b>启动抓包助手：</b>双击项目目录里的 <code>capture.bat</code>（首次会自动在 <code>.venv</code> 安装 mitmproxy，等窗口显示监听 <code>127.0.0.1:8899</code> 再继续）。</li>
+              <li><b>导入根证书：</b>推荐直接导入本机已生成的证书。按 <code>Win + S</code> 搜索「PowerShell」，右键「以管理员身份运行」，执行：
+                <pre class="code">Import-Certificate -FilePath "$env:USERPROFILE\.mitmproxy\mitmproxy-ca-cert.cer" -CertStoreLocation Cert:\LocalMachine\Root</pre>
+                没有找到文件时，也可以保持代理开启后，用 Edge / Chrome 打开 <code>http://mitm.it</code> 下载 Windows 证书：双击 <code>.cer</code> → 安装证书 → 本地计算机 →「将所有的证书都放入下列存储」→ 浏览选择「<b>受信任的根证书颁发机构</b>」→ 完成。火狐浏览器使用独立证书库，需在「设置 → 隐私与安全 → 证书 → 查看证书 → 证书颁发机构」中单独导入。</li>
+              <li><b>设置系统代理：</b>打开「设置 → 网络和 Internet → 代理 → 手动设置代理」，打开「使用代理服务器」，地址 <code>127.0.0.1</code>，端口 <code>8899</code>，点击保存；或在 PowerShell 中执行：
+                <pre class="code">$k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+Set-ItemProperty $k ProxyEnable 1
+Set-ItemProperty $k ProxyServer '127.0.0.1:8899'</pre>
+                验证：<code>curl.exe -x http://127.0.0.1:8899 http://mitm.it</code> 能返回页面即代理生效。</li>
+              <li><b>抓取会话：</b>在电脑版微信里打开任意公众号文章（必要时关掉微信重开），抓包窗口出现请求后，回到本页点「刷新状态」确认「会话可用」。</li>
+              <li><b>用完恢复：</b>关闭抓包窗口；在「设置 → 代理」关闭「使用代理服务器」（或执行 <code>Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0</code>）。建议同时删除证书：运行 <code>certlm.msc</code> →「受信任的根证书颁发机构 → 证书」中找到 mitmproxy 右键删除。不想配置系统代理时，也可以用右侧「粘贴 cURL」方式导入会话，无需证书。</li>
+            </ol>
+            <p class="muted small">常见问题：证书装到「个人」而不是「受信任的根证书颁发机构」会报证书不受信任；微信无流量时确认抓包窗口仍在运行、代理已保存，并尝试重启微信；端口 8899 被占用可关闭占用程序后重开 <code>capture.bat</code>。</p>
+          </details>
+          <p class="muted small">macOS 的网络服务名可用 <code>networksetup -listallnetworkservices</code> 查看，常见为「Wi-Fi」。<b>每篇文章需要在电脑版微信里打开过一次</b>（抓包助手保持运行）才会记录它的 appmsg_token；想刷新哪篇，就在微信里打开哪篇，再回到下方刷新。抓完记得关掉系统代理。</p>
         </div>
 
         <div class="card">
@@ -735,7 +758,7 @@ networksetup -setsecurewebproxystate "Wi-Fi" off</pre>
         <div class="card">
           <div class="card-head"><h2>边界与安全</h2></div>
           <ul class="tips">
-            <li><strong>默认不碰微信客户端流量。</strong>只有你在「互动数据」页主动启动本地抓包助手（需要临时设置系统代理并信任 mitmproxy 根证书）或粘贴 cURL 时，才会用你的微信会话去请求 <code>mp.weixin.qq.com</code>；不抓包、不导入就没有任何此类流量。</li>
+            <li><strong>默认不碰微信客户端流量。</strong>只有你在「数据同步」页主动启动本地抓包助手（需要临时设置系统代理并信任 mitmproxy 根证书）或粘贴 cURL 时，才会用你的微信会话去请求 <code>mp.weixin.qq.com</code>；不抓包、不导入就没有任何此类流量。</li>
             <li><strong>没有云端。</strong>所有文章、指标、评论、会话都只存在本机 <code>data/</code>；会话与 AI Key 可一键清除。AI 选题报告仅在你主动点击生成且配置了接口时才会访问你填写的大模型服务。</li>
             <li><strong>不绕过</strong>验证码、付费内容或平台风控；受限页面、过期会话如实报错，由你决定是否重新获取会话。</li>
             <li><strong>请自担频率与账号风险：</strong>刷新已内置 1.2–2.4 秒随机间隔，仍建议少量多次；采集与导出请遵守平台规则与著作权，仅用于个人备份或获授权内容。</li>

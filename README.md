@@ -1,7 +1,7 @@
 # 公众号研究台 · WeChat Content Studio
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-v0.5.0-245C49">
+  <img alt="version" src="https://img.shields.io/badge/version-v0.5.1-245C49">
   <img alt="python" src="https://img.shields.io/badge/Python-3.10%2B-245C49">
   <img alt="local" src="https://img.shields.io/badge/数据-只留在本机-245C49">
   <img alt="platform" src="https://img.shields.io/badge/平台-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Docker-245C49">
@@ -21,7 +21,7 @@
 
 没有云端、没有授权码、没有设备绑定、没有水印；所有数据、会话、导出都在本机 `data/` 目录。
 
-![公众号研究台演示动图：总览、公众号画像、爆款发现、四象限、选题研究、分享率分析](docs/shots/v050/demo.gif)
+![公众号研究台演示动图：总览、公众号画像、爆款发现、四象限、选题研究、分享率分析](docs/shots/v051/demo.gif)
 
 这是总览、公众号画像、爆款发现、阅读 × 传播四象限、选题研究和分享率分析的实际界面。完整逐页截图在[界面截图](#界面截图)。
 
@@ -33,6 +33,7 @@
 
 - [功能亮点](#功能亮点)
 - [界面截图](#界面截图)
+- [更新说明](#更新说明)
 - [v0.5.0 更新（对照《优化建议》）](#v050-更新对照优化建议)
 - [快速开始](#快速开始)
 - [界面与功能](#界面与功能)
@@ -68,36 +69,50 @@
 
 ## 界面截图
 
-> 以下均为 v0.5.0 实机截图，仅使用作者本人公众号的演示数据；点击任意图片可查看原图。
+> 以下均为 v0.5.1 实机截图，仅使用作者本人公众号的演示数据；点击任意图片可查看原图。
 
 | 总览 | 公众号画像 |
 |:---:|:---:|
-| <a href="docs/shots/v050/01-dashboard.png"><img src="docs/shots/v050/01-dashboard.png" width="420" alt="总览"></a> | <a href="docs/shots/v050/02-profile.png"><img src="docs/shots/v050/02-profile.png" width="420" alt="公众号画像"></a> |
+| <a href="docs/shots/v051/01-dashboard.png"><img src="docs/shots/v051/01-dashboard.png" width="420" alt="总览"></a> | <a href="docs/shots/v051/02-profile.png"><img src="docs/shots/v051/02-profile.png" width="420" alt="公众号画像"></a> |
 | 五张核心指标 + 趋势 / 排行 / 四象限 / 今日值得研究 | 表现趋势、发文时间热力图、内容类型、标题风格、对标对比 |
 
 | 爆款发现 | 阅读 × 传播四象限 |
 |:---:|:---:|
-| <a href="docs/shots/v050/03-hot.png"><img src="docs/shots/v050/03-hot.png" width="420" alt="爆款发现"></a> | <a href="docs/shots/v050/04-quadrant.png"><img src="docs/shots/v050/04-quadrant.png" width="420" alt="四象限"></a> |
+| <a href="docs/shots/v051/03-hot.png"><img src="docs/shots/v051/03-hot.png" width="420" alt="爆款发现"></a> | <a href="docs/shots/v051/04-quadrant.png"><img src="docs/shots/v051/04-quadrant.png" width="420" alt="四象限"></a> |
 | 爆款倍数、六级分级、五类爆款类型与可信度标注 | 气泡 = 收藏量，颜色 = 公众号，中位数分界，点击预览 |
 
 | 低阅读基线账号 | 发文表现 vs 实际阅读增长 |
 |:---:|:---:|
-| <a href="docs/shots/v050/05-small.png"><img src="docs/shots/v050/05-small.png" width="420" alt="低阅读基线账号"></a> | <a href="docs/shots/v050/06-growth.png"><img src="docs/shots/v050/06-growth.png" width="420" alt="增长趋势"></a> |
+| <a href="docs/shots/v051/05-small.png"><img src="docs/shots/v051/05-small.png" width="420" alt="低阅读基线账号"></a> | <a href="docs/shots/v051/06-growth.png"><img src="docs/shots/v051/06-growth.png" width="420" alt="增长趋势"></a> |
 | 以阅读中位数为基线，支持样本数 / 分享率过滤与标题去重 | 两种趋势分开看，无多次快照时显示「—」而不是 0 |
 
 | 分享率分析 | 选题研究 |
 |:---:|:---:|
-| <a href="docs/shots/v050/07-share.png"><img src="docs/shots/v050/07-share.png" width="420" alt="分享率分析"></a> | <a href="docs/shots/v050/08-topics.png"><img src="docs/shots/v050/08-topics.png" width="420" alt="选题研究"></a> |
+| <a href="docs/shots/v051/07-share.png"><img src="docs/shots/v051/07-share.png" width="420" alt="分享率分析"></a> | <a href="docs/shots/v051/08-topics.png"><img src="docs/shots/v051/08-topics.png" width="420" alt="选题研究"></a> |
 | 各模块统计口径与分母透明可见 | 高频 / 高表现 / 上升选题、关键词与标题模式 |
 
-| 文章库 | 互动数据 |
+| 文章库 | 数据同步 |
 |:---:|:---:|
-| <a href="docs/shots/v050/09-articles.png"><img src="docs/shots/v050/09-articles.png" width="420" alt="文章库"></a> | <a href="docs/shots/v050/10-metrics.png"><img src="docs/shots/v050/10-metrics.png" width="420" alt="互动数据"></a> |
+| <a href="docs/shots/v051/09-articles.png"><img src="docs/shots/v051/09-articles.png" width="420" alt="文章库"></a> | <a href="docs/shots/v051/10-metrics.png"><img src="docs/shots/v051/10-metrics.png" width="420" alt="数据同步"></a> |
 | 筛选、分页、跨页勾选、导出下拉与紧凑密度 | 会话敏感参数默认折叠脱敏，可一键清除 |
 
-截图源文件位于 `docs/shots/v050/`；跨平台与容器部署说明见 [DEPLOY.md](DEPLOY.md)。
+截图源文件位于 `docs/shots/v051/`；跨平台与容器部署说明见 [DEPLOY.md](DEPLOY.md)。
 
 > 仓库不提交 `data/` 目录：文章库、公众号列表、微信会话（Cookie / appmsg_token）、指标快照、评论、图片和日志都只保留在本地，首次运行会自动创建并初始化。
+
+---
+
+## 更新说明
+
+只记录功能相关更新；版本号、文档、截图等非功能改动合并为一句话。完整历史见 [CHANGELOG.md](CHANGELOG.md)。
+
+### v0.5.1 · 2026-12-24
+
+- **网站图标**：按 P005 品牌规范（「刚刚好知道」F 版头像：薄荷绿底、深蓝冷帽与红檐、弯眼笑脸、蓝色卫衣）新增 `static/favicon.svg`，并导出 `favicon.ico`（16 / 32 / 48）、16 / 32 PNG、`apple-touch-icon.png`、`icon-192 / 512` 与 `site.webmanifest`；侧栏品牌标记同步使用该图标。
+- **「互动数据」页更名为「数据同步」**：统一导航、页面标题与引导文案；页面职责不变（微信会话配置 + 刷新阅读 / 赞 / 推荐 / 评论数据），操作按钮仍叫「刷新互动数据」。
+- **Windows 证书与代理配置指引**：应用内「数据同步」页新增可折叠的 Windows 详细步骤（证书导入、系统代理、抓完恢复、常见问题）；`/api/capture/status` 按平台返回可复制的代理开关命令；`DEPLOY.md` 与下文「快速开始」补充完整 Windows 配置说明。
+
+其他：版本号更新至 v0.5.1，README 与界面截图同步刷新。
 
 ---
 
@@ -172,7 +187,7 @@
 ### 10. 具体问题修复
 
 - 分享率分析新增「统计口径与分母」卡片：KPI / 公众号 / 量级 / 分布使用全部有阅读数据的文章，排行榜与分布桶仅统计达到最低阅读的样本，并分别显示篇数与合计阅读；
-- 互动数据页默认隐藏敏感会话参数（折叠展示脱敏值）；
+- 「数据同步」页默认隐藏敏感会话参数（折叠展示脱敏值）；
 - 增长模块无数据统一显示「—」。
 
 ### 11. 差异化方向的落地程度
@@ -195,11 +210,40 @@ cd wechat-article-collector
 
 常用参数：`./start.sh --port 9000`、`./start.sh --host 0.0.0.0`（局域网访问，无认证慎用）、`./start.sh --no-open`。
 
-抓包助手是独立进程，需要互动数据时另开终端运行（首次自动安装 `mitmproxy`；Windows 用 `capture.bat`）：
+抓包助手是独立进程，需要互动数据时另开终端运行（首次自动安装 `mitmproxy`）：
 
 ```bash
-./capture.sh          # 监听 127.0.0.1:8899，被动捕获电脑版微信打开文章时的数据
+./capture.sh          # macOS / Linux：监听 127.0.0.1:8899，被动捕获电脑版微信打开文章时的数据
+# Windows：双击 capture.bat（或执行 .\capture.bat）
 ```
+
+#### Windows 抓包：证书与代理配置
+
+Windows 需要把 mitmproxy 根证书装进 **受信任的根证书颁发机构**，并临时打开系统代理：
+
+1. **启动抓包助手**：双击项目目录里的 `capture.bat`（首次会自动在 `.venv` 安装 `mitmproxy`），保持窗口运行并等待出现监听 `127.0.0.1:8899`。
+2. **导入根证书**：按 `Win + S` 搜索 PowerShell，右键以管理员身份运行，执行：
+
+   ```powershell
+   Import-Certificate -FilePath "$env:USERPROFILE\.mitmproxy\mitmproxy-ca-cert.cer" -CertStoreLocation Cert:\LocalMachine\Root
+   ```
+
+   也可以打开代理后访问 `http://mitm.it` 下载 Windows 证书，双击安装到「本地计算机 → 受信任的根证书颁发机构」（**不要**装到「个人」；火狐浏览器需在设置中单独导入）。
+3. **打开系统代理**：打开「设置 → 网络和 Internet → 代理 → 手动设置代理」，打开「使用代理服务器」，地址填 `127.0.0.1`、端口填 `8899` 后保存；或用 PowerShell 执行：
+
+   ```powershell
+   $k='HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
+   Set-ItemProperty $k ProxyEnable 1
+   Set-ItemProperty $k ProxyServer '127.0.0.1:8899'
+   ```
+
+   验证：`curl.exe -x http://127.0.0.1:8899 http://mitm.it` 能返回页面即代理生效。
+4. **抓取会话**：在电脑版微信里打开任意公众号文章（必要时重启微信），回到研究台的「数据同步」页点「刷新状态」，显示「会话可用」后再刷新指标。
+5. **用完恢复**：关闭抓包窗口；在「设置 → 代理」关闭「使用代理服务器」（或执行 `Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' ProxyEnable 0`）；建议同时运行 `certlm.msc`，在「受信任的根证书颁发机构 → 证书」中删除 mitmproxy 证书。
+
+完整步骤、命令与常见问题（证书不受信任、抓不到微信请求、端口占用等）见 [DEPLOY.md 的 Windows 章节](DEPLOY.md#5-windows抓包证书与系统代理配置)。
+
+> 不想配置代理和证书时，可以直接在「数据同步」页粘贴电脑版微信请求的 cURL 导入会话。
 
 数据目录：
 
@@ -247,7 +291,7 @@ data/
 - 公众号历史文章：填任意一篇文章链接或 `__biz`，选起止日期、最多翻页与篇数，先「仅预览文章列表」再「抓取正文」；
 - 翻页终止以 `next_offset` 是否前进为准，并带「连续两页无新文章」保护。
 
-### 互动数据
+### 数据同步（原「互动数据」）
 
 - 会话管理：抓包捕获或粘贴 cURL / 原始请求导入；敏感参数默认折叠脱敏；可清除会话；
 - 刷新互动数据：最近 N 篇、已选文章、预览抽屉单篇刷新；先绑定了 `appmsg_token` 的文章直接调用 `getappmsgext`，未在微信打开过的文章直接提示 `no_article_token` 且不发请求；
@@ -388,6 +432,7 @@ wechat-article-collector/
 ├── start.sh / start.bat       # 一键启动
 ├── capture.sh / capture.bat   # 一键启动抓包助手
 ├── Dockerfile / docker-compose.yml / DEPLOY.md
+├── CHANGELOG.md               # 功能更新说明
 ├── collector/
 │   ├── config.py              # 路径、端口、版本与作者常量
 │   ├── db.py                  # SQLite 建表 / 迁移、快照、评论、级联删除
@@ -395,16 +440,16 @@ wechat-article-collector/
 │   ├── fetcher.py             # 公开页抓取、图片并发下载、批量采集
 │   ├── account_history.py     # 历史文章翻页与采集
 │   ├── tasks.py               # 内存后台任务：进度 / 日志 / 取消
-│   ├── analytics.py           # 分析层（v0.5.0 口径：倍数 / 分级 / 类型 / 四象限 / 画像 / 拆解）
+│   ├── analytics.py           # 分析层（v0.5.x 口径：倍数 / 分级 / 类型 / 四象限 / 画像 / 拆解）
 │   ├── session.py             # 微信会话本地保存 / 脱敏 / 清除
 │   ├── wechat_metrics.py      # cURL 解析、getappmsgext / appmsg_comment、批量刷新
 │   ├── capture_proxy.py       # mitmproxy 插件
 │   ├── wechat_api.py          # 公众平台官方接口
 │   ├── exporter.py            # 导出
 │   └── mcp_server.py          # MCP 工具实现
-├── static/                    # 原生 HTML / CSS / JS（八视图 + 纯 SVG 图表）
+├── static/                    # 原生 HTML / CSS / JS（八视图 + 纯 SVG 图表）、P005 品牌网站图标
 ├── tests/                     # pytest
-└── docs/shots/v050/           # 界面截图（仅含作者本人公众号的演示数据）
+└── docs/shots/v051/           # 界面截图（仅含作者本人公众号的演示数据）
 ```
 
 技术栈：Python 3 · FastAPI · uvicorn · httpx · BeautifulSoup / lxml · markdownify · openpyxl · jieba · SQLite；可选 mitmproxy。

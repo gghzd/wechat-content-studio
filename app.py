@@ -410,14 +410,37 @@ def _venv_tool(name: str) -> str:
 def _capture_help() -> dict[str, Any]:
     project = str(BASE_DIR)
     mitmdump = _venv_tool("mitmdump")
+    is_windows = os.name == "nt"
     start_cmd = (
         f'cd /d "{project}" && capture.bat {PROXY_PORT}'
-        if os.name == "nt" else f"cd {project} && ./capture.sh {PROXY_PORT}"
+        if is_windows else f"cd {project} && ./capture.sh {PROXY_PORT}"
     )
+    if is_windows:
+        proxy_on_cmd = (
+            "# 设置 → 网络和 Internet → 代理 → 手动设置代理：地址 127.0.0.1，端口 %d\n"
+            "$k='HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings'\n"
+            "Set-ItemProperty $k ProxyEnable 1\n"
+            "Set-ItemProperty $k ProxyServer '127.0.0.1:%d'"
+        ) % (PROXY_PORT, PROXY_PORT)
+        proxy_off_cmd = (
+            "# 设置 → 网络和 Internet → 代理 → 关闭「使用代理服务器」\n"
+            "Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings' ProxyEnable 0"
+        )
+    else:
+        proxy_on_cmd = (
+            f'networksetup -setwebproxy "Wi-Fi" 127.0.0.1 {PROXY_PORT}\n'
+            f'networksetup -setsecurewebproxy "Wi-Fi" 127.0.0.1 {PROXY_PORT}'
+        )
+        proxy_off_cmd = (
+            'networksetup -setwebproxystate "Wi-Fi" off\n'
+            'networksetup -setsecurewebproxystate "Wi-Fi" off'
+        )
     return {
         "port": PROXY_PORT,
-        "platform": "windows" if os.name == "nt" else "unix",
+        "platform": "windows" if is_windows else "unix",
         "start_command": start_cmd,
+        "proxy_on_cmd": proxy_on_cmd,
+        "proxy_off_cmd": proxy_off_cmd,
         "mitmdump_command": f'"{mitmdump}" -q --listen-host 127.0.0.1 --listen-port {PROXY_PORT} -s "{project}/collector/capture_proxy.py"',
         "cert_url": "http://mitm.it",
         "proxy_host": "127.0.0.1",

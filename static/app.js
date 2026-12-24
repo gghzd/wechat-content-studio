@@ -8,7 +8,7 @@ const viewMeta = {
   articles: ["文章库", "检索、预览、批量管理本地文章"],
   collect: ["采集中心", "链接采集、历史文章抓取与任务总进度"],
   analytics: ["数据分析", "爆款倍数、爆款类型、四象限、小号爆款、阅读增长、分享率与选题研究"],
-  metrics: ["互动数据", "用捕获的微信会话拉取阅读、赞、推荐与评论"],
+  metrics: ["数据同步", "配置微信会话，刷新文章阅读、赞、推荐与评论数据"],
   tools: ["接口与说明", "官方接口、MCP 服务与工具边界说明"],
 };
 const legacyViews = { official: "tools", mcp: "tools", about: "tools" };
@@ -511,7 +511,7 @@ async function loadDashboard() {
             <span class="metric-val">${fmtNum(val)} <span>${fmtRate(rate)}</span></span></div>`;
         }).join("") + `</div>
         <div class="muted small" style="margin-top:10px">评论数 ${fmtNum(ov.comment_sum)} 条是微信接口返回的留言计数；已抓取到评论正文 ${fmtNum(ov.comments_fetched)} 条（${fmtNum(ov.articles_with_comments)} 篇）。两者口径不同。</div>`
-      : '<div class="empty">尚无互动数据，去「互动数据」页配置微信会话后刷新。</div>';
+      : '<div class="empty">尚无互动数据，去「数据同步」页配置微信会话后刷新。</div>';
 
     const recent = data.recent_articles || [];
     $("#recent-table").innerHTML = `
@@ -1453,10 +1453,14 @@ async function loadCapture() {
     renderCaptureSession(data.session || {});
     const p = data.proxy || {};
     if (p.start_command) $("#cap-start-cmd").textContent = p.start_command;
-    if (p.proxy_host) {
-      $("#cap-proxy-cmd").textContent =
-        `networksetup -setwebproxy "Wi-Fi" ${p.proxy_host} ${p.port}\n` +
-        `networksetup -setsecurewebproxy "Wi-Fi" ${p.proxy_host} ${p.port}`;
+    if ($("#cap-proxy-cmd")) {
+      $("#cap-proxy-cmd").textContent = p.proxy_on_cmd ||
+        `networksetup -setwebproxy "Wi-Fi" ${p.proxy_host || "127.0.0.1"} ${p.port || 8899}\n` +
+        `networksetup -setsecurewebproxy "Wi-Fi" ${p.proxy_host || "127.0.0.1"} ${p.port || 8899}`;
+    }
+    if ($("#cap-proxy-off-cmd")) {
+      $("#cap-proxy-off-cmd").textContent = p.proxy_off_cmd ||
+        'networksetup -setwebproxystate "Wi-Fi" off\nnetworksetup -setsecurewebproxystate "Wi-Fi" off';
     }
   } catch (e) {
     $("#cap-session").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
