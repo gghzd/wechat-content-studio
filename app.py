@@ -10,7 +10,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -117,9 +117,24 @@ class AIResearchRequest(BaseModel):
     extra: str = ""
 
 
+def _asset_version() -> str:
+    """mtime of the newest static asset: used as ?v= to defeat stale browser caches."""
+    latest = 0
+    for name in ("app.js", "style.css"):
+        try:
+            latest = max(latest, int((BASE_DIR / "static" / name).stat().st_mtime))
+        except OSError:
+            pass
+    return str(latest)
+
+
 @app.get("/")
 def index():
-    return FileResponse(str(BASE_DIR / "static" / "index.html"))
+    html = (BASE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+    v = _asset_version()
+    html = html.replace('href="/static/style.css"', f'href="/static/style.css?v={v}"')
+    html = html.replace('src="/static/app.js"', f'src="/static/app.js?v={v}"')
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
 def _add_display_fields(item: dict[str, Any]) -> dict[str, Any]:

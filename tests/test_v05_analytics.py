@@ -533,6 +533,9 @@ def test_v05_api_routes():
     r = client.get("/")
     assert r.status_code == 200
     assert "公众号研究台" in r.text and f"v{config.APP_VERSION}" in r.text and "刚刚好知道" in r.text
+    # static assets referenced with a mtime version so a reload picks up changed JS/CSS
+    assert "/static/app.js?v=" in r.text and "/static/style.css?v=" in r.text
+    assert "no-store" in r.headers.get("cache-control", "")
     # v0.5.1: renamed nav page and P005-branded site icon.
     assert "数据同步" in r.text and "/static/favicon.svg" in r.text and "apple-touch-icon" in r.text
     for asset in ("/static/favicon.svg", "/static/favicon.ico", "/static/apple-touch-icon.png",
