@@ -740,3 +740,38 @@ def test_history_key_mismatch_explains_which_account_to_open():
     finally:
         db.delete_account(acc_a)
         db.delete_account(acc_b)
+
+
+def test_profile_ext_long_key_updates_session_without_article_page():
+    """即使正文页走缓存，公众号主页/历史接口里的长 key 也要能刷新会话并归属到对应公众号。"""
+    long_key = "K" * 256
+    url = ("https://mp.weixin.qq.com/mp/profile_ext?action=getmsg&__biz=MzLongKey==&f=json"
+           f"&uin=U1&key={long_key}&pass_ticket=PT")
+    summary = wechat_metrics.ingest_proxy_response(
+        url=url,
+        method="GET",
+        request_headers={"cookie": "wap_sid2=H; wxuin=1", "user-agent": "UA"},
+        response_body=json.dumps({"ret": 0, "general_msg_list": "{}"}),
+        status=200,
+    )
+    assert summary.get("kind") == "session"
+    assert summary.get("key_updated") is True
+    assert summary.get("key_biz") == "MzLongKey=="
+    st = session_store.get_session()
+    assert st["params"]["key"] == long_key
+    assert st["key_biz"] == "MzLongKey=="
+
+
+def test_jsmonitor_short_key_is_not_taken_as_profile_key():
+    """jsmonitor 等埋点请求带的短 key 不是 profile_ext 的 key，不能覆盖已存会话。"""
+    before = session_store.get_session()["params"].get("key", "")
+    url = "https://mp.weixin.qq.com/mp/jsmonitor?uin=U1&key=" + "a" * 73
+    summary = wechat_metrics.ingest_proxy_response(
+        url=url,
+        method="POST",
+        request_headers={"cookie": "wap_sid2=H"},
+        response_body="{}",
+        status=200,
+    )
+    assert not summary.get("handled")
+    assert session_store.get_session()["params"].get("key", "") == before

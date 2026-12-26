@@ -260,8 +260,25 @@ def extract_session_from_request(
         }
     # WeChat 4.x binds the profile_ext `key` to one Official Account (the one
     # whose article was opened). Record which biz the captured key belongs to.
-    if mp_host and token_ids.get("biz") and (query.get("key") or merged.get("key")):
-        out["key_biz"] = str(token_ids["biz"])
+    # The biz may come from query params (__biz / biz), or the Referer when a
+    # sub-request (profile_ext getmsg etc.) only carries the key.
+    key_value = str(query.get("key") or merged.get("key") or "")
+    biz_guess = str(
+        token_ids.get("biz")
+        or query.get("__biz") or query.get("biz")
+        or merged.get("__biz") or merged.get("biz")
+        or ""
+    )
+    if mp_host and not biz_guess and key_value:
+        ref = headers.get("referer") or headers.get("referrer") or ""
+        if ref:
+            try:
+                rq = parse_qs(urlparse(ref).query)
+                biz_guess = str((rq.get("__biz") or rq.get("biz") or [""])[0] or "")
+            except Exception:
+                biz_guess = ""
+    if mp_host and biz_guess and key_value:
+        out["key_biz"] = biz_guess
     if is_getext:
         seed = {
             "biz": merged.get("__biz", ""),
@@ -950,7 +967,22 @@ def ingest_proxy_response(
     is_metrics = path == "/mp/getappmsgext"
     is_comment = path == "/mp/appmsg_comment"
     if not (is_article_page or is_metrics or is_comment):
-        return {"handled": False}
+        # 公众号主页/历史消息(profile_ext)等接口的 URL 也带会话 key。页面走缓存、
+        # 没有正文页请求时，靠这些请求里的长 key 刷新会话；jsmonitor 等埋点里的
+        # 短 key（约 70 字符）不是 profile_ext 的 key，必须忽略。
+        profile_key = str((session_in.get("params") or {}).get("key") or "")
+        if len(profile_key) < 128:
+            return {"handled": False}
+        prev_key = str((session_store.get_session().get("params") or {}).get("key") or "")
+        merged = session_store.merge_session(session_in, source="proxy")
+        biz = str(merged.get("key_biz") or "")
+        summary.update({
+            "kind": "session",
+            "key_updated": str((merged.get("params") or {}).get("key") or "") != prev_key,
+            "key_biz": biz,
+            "key_account": db.account_name_by_biz(biz) if biz else "",
+        })
+        return summary
 
     if is_article_page:
         ct = str((response_headers or {}).get("content-type") or (response_headers or {}).get("Content-Type") or "").lower()

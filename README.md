@@ -482,7 +482,7 @@ wechat-article-collector/
 .venv/bin/python -m pytest -q tests/
 ```
 
-当前 **58 项通过**（`tests/test_install.py` 覆盖 Windows 一键安装脚本的参数、pip 命令与 PowerShell 脚本转义；`tests/test_v05_analytics.py` 覆盖 v0.5.x 分析口径）：
+当前 **60 项通过**（`tests/test_install.py` 覆盖 Windows 一键安装脚本的参数、pip 命令与 PowerShell 脚本转义；`tests/test_v05_analytics.py` 覆盖 v0.5.x 分析口径）：
 
 - 爆款倍数、六级分级、五类爆款类型（多选）、低可信度与低基线不计算；
 - 四象限坐标轴 / 中位数 / 象限计数 / 气泡与限流；

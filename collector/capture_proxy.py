@@ -50,9 +50,7 @@ class WeChatCapture:
             if req.pretty_host.lower() != "mp.weixin.qq.com":
                 return
             path = req.path.split("?", 1)[0].rstrip("/") or "/"
-            wanted = path == "/s" or path.startswith("/s/") or path in (
-                "/mp/appmsg", "/mp/getappmsgext", "/mp/appmsg_comment",
-            )
+            wanted = path == "/s" or path.startswith("/s/") or path.startswith("/mp/")
             if not wanted:
                 return
             headers = {str(k).lower(): str(v) for k, v in req.headers.items()}
@@ -76,6 +74,9 @@ class WeChatCapture:
                 db.log("info", f"已记录会话与文章#{summary.get('article_id')} 的 appmsg_token：{summary.get('title', '')}")
             elif summary.get("created_article"):
                 db.log("info", f"抓包自动入库文章 #{summary['created_article']}：{summary.get('title', '')}")
+            elif kind == "session" and summary.get("key_updated"):
+                who = summary.get("key_account") or summary.get("key_biz") or "未知公众号"
+                db.log("info", f"抓包更新会话 key：当前 key 属于「{who}」")
         except Exception as exc:  # never break the proxy
             try:
                 db.log("error", f"抓包处理异常: {exc.__class__.__name__}: {exc}")
