@@ -314,10 +314,16 @@
 
       <div class="card" id="history-card">
         <div class="card-head"><h2>公众号历史文章（按时间段）</h2><span class="muted small">需要先配置「数据同步」页的微信会话</span></div>
-        <p class="muted small">粘贴该公众号<b>任意一篇文章链接</b>（短链或长链都行）或它的 <code>__biz</code>（形如 <code>MzI0NTgwMzI2MA==</code>），工具会用当前微信会话翻页拉取该号在指定时间段内发布的全部文章（含每次推送的多图文），再逐篇抓取。只读取你本人会话可见的内容，不绕过验证码或付费。</p>
+        <p class="muted small">已添加过的公众号直接在下拉框选即可（会自动填入它的 <code>__biz</code>）；新号可以粘贴<b>任意一篇文章链接</b>（短链或长链都行）或它的 <code>__biz</code>（形如 <code>MzI0NTgwMzI2MA==</code>）。工具会用当前微信会话翻页拉取该号在指定时间段内发布的全部文章（含每次推送的多图文），再逐篇抓取。只读取你本人会话可见的内容，不绕过验证码或付费。</p>
         <div class="form-grid hist-form">
           <label class="span-2">
-            <span>公众号</span>
+            <span>从已添加的公众号里选（可省去每次都粘贴链接）</span>
+            <select class="input" id="hist-account">
+              <option value="">不选，手动填下面的链接或 __biz</option>
+            </select>
+          </label>
+          <label class="span-2">
+            <span>公众号（可手动修改）</span>
             <input class="input" id="hist-source" placeholder="粘贴该号任意一篇文章链接，或填写 __biz（形如 MzI0NTgwMzI2MA==）">
           </label>
           <label>

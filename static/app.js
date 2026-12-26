@@ -17,6 +17,7 @@ const STATUS_LABELS = { queued: "排队中", running: "进行中", done: "已完
 
 const state = {
   view: "dashboard",
+  accounts: [],
   articles: { items: [], total: 0, limit: 15, offset: 0 },
   selected: new Set(),
   current: null,
@@ -139,7 +140,7 @@ function navigate(view) {
       loadArticles();
     });
   }
-  if (view === "collect") { pollTasks(); }
+  if (view === "collect") { loadAccounts(); pollTasks(); }
   if (view === "analytics") loadAnalytics();
   if (view === "metrics") loadCapture();
   if (view === "tools") loadMcp();
@@ -755,6 +756,7 @@ async function loadAccounts() {
   try {
     const data = await api("/api/accounts");
     const items = data.items || [];
+    state.accounts = items;
     ["#f-account", "#an-account"].forEach((selId) => {
       const sel = $(selId);
       if (!sel) return;
@@ -763,7 +765,31 @@ async function loadAccounts() {
       sel.innerHTML = first + items.map((a) => `<option value="${esc(a.name)}">${esc(a.name)}（${a.article_count}）</option>`).join("");
       if (cur && items.some((a) => a.name === cur)) sel.value = cur;
     });
+    const histSel = $("#hist-account");
+    if (histSel) {
+      const withBiz = items.filter((a) => (a.biz || "").trim());
+      const noBiz = items.filter((a) => !(a.biz || "").trim());
+      const cur = histSel.value;
+      histSel.innerHTML =
+        '<option value="">不选，手动填下面的链接或 __biz</option>' +
+        withBiz.map((a) => `<option value="${esc(a.biz.trim())}">${esc(a.name)}（${a.article_count} 篇）</option>`).join("") +
+        (noBiz.length ? `<option disabled>以下账号暂缺 __biz，需粘贴一次文章链接：${esc(noBiz.map((a) => a.name).join("、"))}</option>` : "");
+      if (cur && withBiz.some((a) => a.biz.trim() === cur)) histSel.value = cur;
+      else syncHistoryAccount();
+    }
   } catch (e) { /* ignore */ }
+}
+
+// 下拉选中的账号与手填的链接 / __biz 双向同步
+function syncHistoryAccount() {
+  const sel = $("#hist-account");
+  if (!sel) return;
+  const src = $("#hist-source").value.trim();
+  const hit = (state.accounts || []).find((a) => {
+    const biz = (a.biz || "").trim();
+    return biz && (src === biz || src.includes("__biz=" + biz + "&") || src.endsWith("__biz=" + biz));
+  });
+  sel.value = hit ? hit.biz.trim() : "";
 }
 
 async function loadArticles() {
@@ -1231,6 +1257,7 @@ function finishCollect(t, btn) {
   if (cancelled) toast(`任务已取消，已完成 ${res.ok} 篇`, false, 3600);
   else if (res.ok) toast(`采集完成：成功 ${res.ok} 篇${res.failed ? `，失败 ${res.failed} 项` : ""}`);
   else toast("没有成功采集的文章，请查看失败原因", true, 5000);
+  loadAccounts();
   pollTasks();
 }
 
@@ -1361,6 +1388,7 @@ function finishHistory(t, btn) {
   if (cancelled) toast(`已取消，已完成 ${res.ok} 篇`, false, 3600);
   else toast(`历史文章抓取完成：成功 ${res.ok} / ${res.total} 篇`, res.ok === 0, 4200);
   loadCaptureQuiet();
+  loadAccounts();
   pollTasks();
 }
 
@@ -2260,6 +2288,21 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#btn-resolve").addEventListener("click", resolveFirstAlbum);
   $("#btn-hist-preview").addEventListener("click", previewHistory);
   $("#btn-hist-collect").addEventListener("click", collectHistory);
+  const histAccount = $("#hist-account");
+  if (histAccount) histAccount.addEventListener("change", () => {
+    const biz = histAccount.value;
+    if (biz) {
+      $("#hist-source").value = biz;
+      const acc = (state.accounts || []).find((a) => (a.biz || "").trim() === biz);
+      if (acc) $("#hist-hint").textContent = `已选择：${acc.name}`;
+    } else {
+      const cur = (state.accounts || []).find((a) => (a.biz || "").trim() === $("#hist-source").value.trim());
+      if (cur) $("#hist-source").value = "";
+      $("#hist-hint").textContent = "";
+    }
+  });
+  const histSource = $("#hist-source");
+  if (histSource) histSource.addEventListener("input", syncHistoryAccount);
   $("#btn-tasks-refresh").addEventListener("click", pollTasks);
 
   // Metrics / capture
