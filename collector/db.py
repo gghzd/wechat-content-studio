@@ -346,6 +346,7 @@ def list_articles(
     date_to: str | None = None,
     limit: int = 20,
     offset: int = 0,
+    include_ids: bool = False,
 ) -> dict[str, Any]:
     where: list[str] = []
     params: list[Any] = []
@@ -374,6 +375,15 @@ def list_articles(
             + " ORDER BY a.publish_ts DESC, a.id DESC LIMIT ? OFFSET ?",
             (*params, limit, offset),
         ).fetchall()
+        ids: list[int] = []
+        if include_ids:
+            id_rows = conn.execute(
+                "SELECT a.id FROM articles a JOIN accounts ac ON ac.id=a.account_id "
+                + clause
+                + " ORDER BY a.publish_ts DESC, a.id DESC",
+                params,
+            ).fetchall()
+            ids = [int(r["id"]) for r in id_rows]
         items = []
         for r in rows:
             d = dict(r)
@@ -381,7 +391,10 @@ def list_articles(
             d.pop("content_text", None)
             d.pop("content_md", None)
             items.append(d)
-    return {"total": int(total), "items": items, "limit": limit, "offset": offset}
+    out: dict[str, Any] = {"total": int(total), "items": items, "limit": limit, "offset": offset}
+    if include_ids:
+        out["ids"] = ids
+    return out
 
 
 def _date_to_ts(value: str) -> int:

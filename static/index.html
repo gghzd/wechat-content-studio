@@ -244,11 +244,13 @@
       <div class="card">
         <div class="batch-bar">
           <label class="check"><input type="checkbox" id="check-page"> 当页全选</label>
+          <label class="check" title="一次选中当前筛选条件下的全部文章；也可以翻页继续勾选，选好后统一批量下载或刷新"><input type="checkbox" id="check-all-filtered"> 全选筛选结果（跨页）</label>
           <span class="muted" id="sel-count">已选 0 篇</span>
+          <button class="btn btn-sm btn-ghost" id="btn-clear-selection" hidden>清空所选</button>
           <div class="batch-actions">
             <button class="btn btn-sm btn-primary" id="btn-refresh-metrics">刷新互动数据</button>
             <details class="dropdown" id="export-menu">
-              <summary class="btn btn-sm">导出 ▾</summary>
+              <summary class="btn btn-sm" title="把所选文章打包下载（支持跨页多选）">批量下载 ▾</summary>
               <div class="dropdown-menu">
                 <button data-export="md,html">Markdown + HTML</button>
                 <button data-export="excel">Excel（含评论表）</button>

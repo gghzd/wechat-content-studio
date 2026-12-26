@@ -18,7 +18,7 @@ const STATUS_LABELS = { queued: "排队中", running: "进行中", done: "已完
 const state = {
   view: "dashboard",
   accounts: [],
-  articles: { items: [], total: 0, limit: 15, offset: 0 },
+  articles: { items: [], ids: [], total: 0, limit: 15, offset: 0 },
   selected: new Set(),
   current: null,
   mcpLoaded: false,
@@ -136,6 +136,7 @@ function navigate(view) {
         const sel = $("#f-account");
         if (Array.from(sel.options).some((o) => o.value === state.pendingAccount)) sel.value = state.pendingAccount;
         state.pendingAccount = "";
+        clearArticleSelection();
       }
       loadArticles();
     });
@@ -806,6 +807,8 @@ async function loadArticles() {
     const data = await api("/api/articles?" + params.toString());
     state.articles.total = data.total;
     state.articles.items = data.items;
+    // 当前筛选条件下的全部文章 id（不止本页），用于跨页全选与批量下载
+    state.articles.ids = Array.isArray(data.ids) ? data.ids : data.items.map((i) => i.id);
     renderArticles();
   } catch (e) { toast(e.message, true); }
 }
@@ -848,13 +851,33 @@ function renderArticles() {
 }
 
 function updateSelectionUI() {
-  $("#sel-count").textContent = `已选 ${state.selected.size} 篇`;
-  const pageIds = state.articles.items.map((i) => i.id);
+  const { items, ids, total, limit } = state.articles;
+  const selected = state.selected.size;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  $("#sel-count").textContent = selected
+    ? `已选 ${selected} 篇 / 筛选结果 ${total} 篇（共 ${pages} 页，翻页保留勾选）`
+    : "已选 0 篇";
+  const pageIds = items.map((i) => i.id);
   const allChecked = pageIds.length > 0 && pageIds.every((id) => state.selected.has(id));
   const someChecked = pageIds.some((id) => state.selected.has(id));
   const cb = $("#check-page");
   cb.checked = allChecked;
   cb.indeterminate = !allChecked && someChecked;
+  const allCb = $("#check-all-filtered");
+  if (allCb) {
+    const allIds = ids || [];
+    const allSelected = allIds.length > 0 && allIds.every((id) => state.selected.has(id));
+    const someSelected = allIds.some((id) => state.selected.has(id));
+    allCb.checked = allSelected;
+    allCb.indeterminate = !allSelected && someSelected;
+  }
+  const clearBtn = $("#btn-clear-selection");
+  if (clearBtn) clearBtn.hidden = selected === 0;
+}
+
+// 筛选条件变化时清空勾选，避免把上一个筛选结果的选中项混进这次批量操作
+function clearArticleSelection() {
+  state.selected.clear();
 }
 
 async function deleteArticles(ids) {
@@ -2206,12 +2229,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Articles filters
-  $("#btn-search").addEventListener("click", () => { state.articles.offset = 0; loadArticles(); });
+  $("#btn-search").addEventListener("click", () => { clearArticleSelection(); state.articles.offset = 0; loadArticles(); });
   $("#btn-reset").addEventListener("click", () => {
     $("#f-q").value = ""; $("#f-account").value = ""; $("#f-from").value = ""; $("#f-to").value = "";
+    clearArticleSelection();
     state.articles.offset = 0; loadArticles();
   });
-  $("#f-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { state.articles.offset = 0; loadArticles(); } });
+  $("#f-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearArticleSelection(); state.articles.offset = 0; loadArticles(); } });
   $("#btn-prev").addEventListener("click", () => { state.articles.offset = Math.max(0, state.articles.offset - state.articles.limit); loadArticles(); });
   $("#btn-next").addEventListener("click", () => { state.articles.offset += state.articles.limit; loadArticles(); });
 
@@ -2220,6 +2244,19 @@ document.addEventListener("DOMContentLoaded", () => {
     pageIds.forEach((id) => e.target.checked ? state.selected.add(id) : state.selected.delete(id));
     renderArticles();
   });
+  const checkAllFiltered = $("#check-all-filtered");
+  if (checkAllFiltered) checkAllFiltered.addEventListener("change", (e) => {
+    const ids = state.articles.ids || [];
+    if (e.target.checked) {
+      ids.forEach((id) => state.selected.add(id));
+      if (ids.length > 500) toast(`已选 ${ids.length} 篇；单次批量下载最多 500 篇，超出请缩小筛选条件`, true, 5000);
+    } else {
+      ids.forEach((id) => state.selected.delete(id));
+    }
+    renderArticles();
+  });
+  const clearSelBtn = $("#btn-clear-selection");
+  if (clearSelBtn) clearSelBtn.addEventListener("click", () => { clearArticleSelection(); renderArticles(); });
   $("#articles-table").addEventListener("change", (e) => {
     if (!e.target.classList.contains("row-check")) return;
     const id = Number(e.target.dataset.id);

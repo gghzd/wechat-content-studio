@@ -208,7 +208,10 @@ def api_articles(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
-    res = db.list_articles(q=q, account=account, date_from=date_from, date_to=date_to, limit=limit, offset=offset)
+    res = db.list_articles(
+        q=q, account=account, date_from=date_from, date_to=date_to,
+        limit=limit, offset=offset, include_ids=True,
+    )
     for it in res["items"]:
         _add_display_fields(it)
     return res

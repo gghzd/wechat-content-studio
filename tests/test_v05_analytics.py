@@ -547,3 +547,28 @@ def test_v05_api_routes():
     assert help_proxy.get("proxy_on_cmd") and help_proxy.get("proxy_off_cmd")
 
     db.delete_account(acc)
+
+
+def test_articles_list_returns_all_filtered_ids_for_cross_page_select():
+    """文章库接口要返回当前筛选下的全部 id（不止本页），供前端跨页全选后批量下载。"""
+    from fastapi.testclient import TestClient
+    import app as app_module
+
+    client = TestClient(app_module.app)
+    now = int(time.time())
+    name, acc = _account("跨页全选")
+    ids = [_add(acc, f"跨页文章{i}", 100 + i, now - (4 - i) * 86400) for i in range(5)]
+
+    d = client.get("/api/articles", params={"account": name, "limit": 2, "offset": 0}).json()
+    assert d["total"] == 5 and len(d["items"]) == 2 and len(d["ids"]) == 5
+    assert d["ids"] == ids[::-1]
+
+    d2 = client.get("/api/articles", params={"account": name, "limit": 2, "offset": 2}).json()
+    assert d2["ids"] == d["ids"]
+
+    # 不要求 id 列表的旧调用方（MCP）仍只有 total/items/limit/offset
+    assert "ids" not in db.list_articles(account=name, limit=2)
+
+    page = client.get("/").text
+    assert "check-all-filtered" in page and "批量下载" in page
+    assert "check-all-filtered" in client.get("/static/app.js").text
