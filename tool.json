@@ -1,0 +1,7 @@
+{
+  "id": "wechat-article-collector",
+  "name": "公众号研究台",
+  "purpose": "公众号文章采集、互动数据同步与对标分析（本地运行）",
+  "status": "使用中",
+  "entry": "run.py"
+}

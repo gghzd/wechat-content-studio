@@ -46,6 +46,7 @@
 - [测试](#测试)
 - [安全、隐私与使用边界](#安全隐私与使用边界)
 - [已知限制与诚实说明](#已知限制与诚实说明)
+- [备份、恢复与迁移](#备份恢复与迁移)
 - [支持作者](#支持作者)
 - [许可证与商业授权](#许可证与商业授权)
 - [写在最后：关于作者](#写在最后关于作者)
@@ -437,6 +438,8 @@ data/
 wechat-article-collector/
 ├── app.py                     # FastAPI 路由 + 静态资源
 ├── mcp_server.py              # MCP stdio 入口
+├── AGENTS.md                  # AI 接续开发说明（目标、架构、约定、测试、数据权限）
+├── tool.json                  # 本机 Dev 工具登记元数据
 ├── run.py / capture.py        # 跨平台启动器
 ├── start.sh / start.bat       # 一键启动
 ├── capture.sh / capture.bat   # 一键启动抓包助手
@@ -479,7 +482,7 @@ wechat-article-collector/
 .venv/bin/python -m pytest -q tests/
 ```
 
-当前 **45 项通过**。新增 `tests/test_v05_analytics.py` 覆盖：
+当前 **55 项通过**（`tests/test_install.py` 覆盖 Windows 一键安装脚本的参数、pip 命令与 PowerShell 脚本转义；`tests/test_v05_analytics.py` 覆盖 v0.5.x 分析口径）：
 
 - 爆款倍数、六级分级、五类爆款类型（多选）、低可信度与低基线不计算；
 - 四象限坐标轴 / 中位数 / 象限计数 / 气泡与限流；
@@ -489,7 +492,8 @@ wechat-article-collector/
 - 公众号画像：KPI、内容类型、标题风格、热力图（168 格）、账号规律、对标原始值与相对分；
 - 单篇拆解（指标 / 观察 / 方向 / 免责声明）与相似文章；
 - 总览洞察环比；
-- 新增与变更的 API 路由（含 404、作者署名、页面版本）。
+- 新增与变更的 API 路由（含 404、作者署名、页面版本）；
+- Windows 安装器：版本判断、pip 命令、PowerShell 脚本单引号转义、只操作 `CurrentUser` 证书存储、非 Windows 跳过与批处理返回码。
 
 ---
 
@@ -514,6 +518,42 @@ wechat-article-collector/
 - **抓取限制**：`appmsg_token` 按文章发放且有时效（通常 15–30 分钟）；评论接口只返回精选留言（最多 100 条）；阅读「10万+」被截断为 100001；视频仅保存引用与封面，不下载 mp4；公开页面触发「环境异常」等校验时只报错不绕过。
 - **删除不可恢复**：删除公众号会级联删除其文章、图片、快照、评论与视频引用；任务记录仅存内存，重启后清空。
 - 公开页面与微信接口可能随平台更新而变化，如字段有差异可在 `collector/wechat_metrics.py` 的别名映射中补充。
+
+---
+
+## 备份、恢复与迁移
+
+**数据在哪**：运行数据全部在项目目录的 `data/` 下——`collector.db`（SQLite：账号、文章、快照、会话配置）、`media/`（正文图片与视频封面）、`exports/`（导出文件）、`logs/`。源码、`data/`、`.venv/` 三者分开：`.venv/` 可以随时重建，值得备份的只有 `data/` 和源码。也可以用环境变量 `WX_COLLECTOR_DATA=/path/to/data` 把数据目录指到别处（`WX_COLLECTOR_EXPORT_DIR` 可单独指定导出目录）。
+
+**备份**：
+
+```bash
+# 最稳：先停服务，再冷备份数据库并复制整个 data/
+sqlite3 data/collector.db ".backup '/path/to/backup/collector.db'"
+rsync -a data/ /path/to/backup/data/
+
+# Windows（PowerShell，服务已停）：
+# Copy-Item data\* D:\backup\data\ -Recurse
+```
+
+不停服务时也可以用 `sqlite3 .backup` 拿一致性数据库快照，但 `media/` 里正在写入的图片可能不完整；重要备份前先停服务。会话（`appmsg_token`、`pass_ticket` 等）明文存在 `collector.db` 的 `config` 表里，备份文件请按凭据保管，不要放进公开仓库或公共网盘。
+
+**恢复 / 换机**：
+
+1. 新机器装 Python 3.10+，拿到同版本源码（`git clone` 或解压备份）；
+2. 把备份的 `data/`（至少 `collector.db` 与 `media/`）拷回 `data/`；
+3. 运行 `./start.sh`（Windows 双击 `install.bat` 或 `start.bat`）重建 `.venv` 并安装依赖；
+4. 打开 `http://127.0.0.1:8765`，账号、文章、快照都在；抓包会话若已失效，重新抓一次或粘贴 cURL 即可。
+
+**迁移源码目录**（本机正式源码在 `~/Desktop/Dev/wechat-article-collector`，规范见 LifeOS《工具开发管理》）：停旧服务 → 备份 `data/`（含 `sqlite3 .backup` 冷备）→ 复制源码与 `data/`，不带 `.venv/` → 新目录重装依赖、跑 `pytest` 验证 → 只从新目录启动，旧目录保留不双开。2026-12-26 迁移前的完整快照在 `~/Library/Application Support/LifeOS-Backups/20261226-2058-wechat-article-collector/`。
+
+**停用与卸载**：工具没有后台服务、定时任务、开机自启或云端账号，删目录即卸载。
+
+1. 停服务：终端窗口 `Ctrl+C`；或用 `lsof -nP -iTCP:8765 -sTCP:LISTEN`（macOS / Linux）/ 任务管理器（Windows）找到进程结束；
+2. 若开过抓包：关掉 `capture.sh` / `capture.bat` 窗口，关闭系统代理（macOS：系统设置 → 网络 → 代理；Windows：设置 → 网络和 Internet → 代理），并删除已信任的 mitmproxy 根证书（Windows：`.venv\Scripts\python.exe install.py --untrust-cert`；macOS：在「钥匙串访问」中删除 mitmproxy 证书）；
+3. 清除会话：在「数据同步」页点「清除会话」，或删除 `~/.mitmproxy/`；
+4. 删除项目目录。`data/` 里有你的文章与数据库，删除前先确认是否已备份；
+5. 重新启用：找回源码与 `data/`，按上面「恢复 / 换机」步骤即可。
 
 ---
 
