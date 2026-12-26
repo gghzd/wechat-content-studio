@@ -142,6 +142,22 @@ def _request_page(client: httpx.Client, biz: str, offset: int, count: int, sessi
         msg = data.get("errmsg") or ""
         code = "session_expired" if any(x in str(msg).lower() for x in ("session", "login", "ticket", "key")) or ret in (200003, 200040) else "api"
         tip = "；会话或 key 已过期，请在电脑版微信重新打开一篇文章后在「互动数据」页刷新会话" if code == "session_expired" else ""
+        if str(ret) == "-3":
+            # WeChat 4.x issues profile_ext keys per Official Account. Opening an
+            # article of account A refreshes the session, but its key is rejected
+            # for account B ("ret=-3 no session"). Tell the user exactly which
+            # account's article to open.
+            target = db.account_name_by_biz(biz)
+            key_biz = str(session.get("key_biz") or "")
+            if key_biz and key_biz != biz:
+                cur = db.account_name_by_biz(key_biz) or key_biz
+                target_label = f"「{target}」" if target else "目标公众号"
+                tip = (
+                    f"；微信 4.x 的会话 key 按公众号发放：当前 key 来自「{cur}」，"
+                    f"而这次要抓的是{target_label}。请先在电脑版微信里打开一次{target_label}的任意文章，再回来重试"
+                )
+            else:
+                tip = "；请确认刚才在电脑版微信里打开的是这个公众号的文章（key 按公众号发放），重开后若仍失败可稍等半分钟再试"
         raise HistoryError(f"历史消息接口返回 ret={ret} {msg}{tip}", code)
     return data
 

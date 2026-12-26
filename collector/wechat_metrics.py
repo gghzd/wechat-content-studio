@@ -258,6 +258,10 @@ def extract_session_from_request(
             "sn": token_ids.get("sn", ""),
             "captured_at": int(time.time()),
         }
+    # WeChat 4.x binds the profile_ext `key` to one Official Account (the one
+    # whose article was opened). Record which biz the captured key belongs to.
+    if mp_host and token_ids.get("biz") and (query.get("key") or merged.get("key")):
+        out["key_biz"] = str(token_ids["biz"])
     if is_getext:
         seed = {
             "biz": merged.get("__biz", ""),

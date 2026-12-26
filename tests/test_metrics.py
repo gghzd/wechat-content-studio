@@ -703,3 +703,40 @@ def test_account_history_cap_keeps_latest_articles():
 
     one, capped = account_history._cap_to_latest(items, 0)
     assert capped is True and [it["title"] for it in one] == ["第5篇"]
+
+
+def test_session_key_biz_tracks_account_of_opened_article():
+    """WeChat 4.x keys are per Official Account; the session records which account's article supplied it."""
+    url = ("https://mp.weixin.qq.com/s?__biz=MzKeyA==&mid=11&idx=1&sn=s1&key=K1&pass_ticket=PT&uin=U1"
+           "&appmsg_token=AT%3D")
+    inc = wechat_metrics.extract_session_from_request("GET", url, {"cookie": "wap_sid2=H; wxuin=1", "user-agent": "UA"})
+    assert inc.get("key_biz") == "MzKeyA=="
+    session_store.merge_session(inc, source="test")
+    st = session_store.status()
+    assert st["key_biz"] == "MzKeyA==" and session_store.get_session()["key_biz"] == "MzKeyA=="
+
+
+def test_history_key_mismatch_explains_which_account_to_open():
+    from collector import account_history
+
+    acc_a = db.upsert_account("账号甲-KEYTEST", "MzKeyA==")
+    acc_b = db.upsert_account("账号乙-KEYTEST", "MzKeyB==")
+    try:
+        incoming = wechat_metrics.extract_session_from_request(
+            "GET", "https://mp.weixin.qq.com/s?__biz=MzKeyA==&mid=1&idx=1&key=K&pass_ticket=PT&uin=U",
+            {"cookie": "wap_sid2=H; wxuin=1"},
+        )
+        session_store.merge_session(incoming, source="test")
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"ret": -3, "errmsg": "no session"})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        with pytest.raises(account_history.HistoryError) as exc:
+            account_history.fetch_account_history("MzKeyB==", max_pages=1, delay_range=(0, 0), client=client)
+        msg = str(exc.value)
+        assert exc.value.code == "session_expired"
+        assert "账号甲-KEYTEST" in msg and "账号乙-KEYTEST" in msg and "先" in msg
+    finally:
+        db.delete_account(acc_a)
+        db.delete_account(acc_b)

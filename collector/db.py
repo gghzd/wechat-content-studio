@@ -240,6 +240,14 @@ def find_account_by_biz(biz: str) -> int | None:
         return int(row["id"]) if row else None
 
 
+def account_name_by_biz(biz: str) -> str:
+    if not biz:
+        return ""
+    with get_conn() as conn:
+        row = conn.execute("SELECT name FROM accounts WHERE biz=? LIMIT 1", (biz,)).fetchone()
+        return str(row["name"]) if row else ""
+
+
 def save_article(data: dict[str, Any]) -> int:
     """Insert or update by url_hash. Returns article id."""
     account_id = data.get("account_id")

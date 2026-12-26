@@ -112,6 +112,7 @@ def _empty() -> dict[str, Any]:
         "seed": {},
         "last_article_url": "",
         "article_tokens": {},
+        "key_biz": "",
     }
 
 
@@ -160,6 +161,12 @@ def _normalize(data: Any) -> dict[str, Any]:
     base["cookies"] = _heal_cookies(base["cookies"], str(base.get("cookie") or ""))
     base["cookie"] = "; ".join(f"{k}={v}" for k, v in base["cookies"].items())
     base["article_tokens"] = _prune_tokens(base["article_tokens"])
+    # Backfill key_biz for sessions captured before this field existed: the
+    # profile_ext key comes with the opened article (last_article_url).
+    if not base["key_biz"] and base["params"].get("key") and base["last_article_url"]:
+        kq = parse_qs(urlparse(str(base["last_article_url"])).query)
+        if (kq.get("__biz") or [""])[0]:
+            base["key_biz"] = str(kq["__biz"][0])
     # Backfill the per-article token binding for sessions captured by older
     # versions: the token came with last_article_url (the opened article).
     if not base["article_tokens"] and base["params"].get("appmsg_token") and base["last_article_url"]:
@@ -231,6 +238,11 @@ def merge_session(incoming: dict[str, Any], *, source: str = "manual", touch: bo
         session["seed"] = seed
     if incoming.get("last_article_url"):
         session["last_article_url"] = str(incoming["last_article_url"])
+    # WeChat 4.x issues the profile_ext key per Official Account: remember which
+    # account the latest captured key belongs to so history lookups can explain
+    # a mismatch ("open an article of THAT account first").
+    if incoming.get("key_biz") and incoming.get("params", {}).get("key"):
+        session["key_biz"] = str(incoming["key_biz"])
     article_token = incoming.get("article_token")
     if isinstance(article_token, dict) and article_token.get("key") and article_token.get("token"):
         tokens = dict(session.get("article_tokens") or {})
@@ -307,6 +319,8 @@ def status() -> dict[str, Any]:
             if seed.get(k)
         },
         "last_article_url": session.get("last_article_url") or "",
+        "key_biz": session.get("key_biz") or "",
+        "key_account": db.account_name_by_biz(session.get("key_biz") or "") or "",
         "token_count": len(session.get("article_tokens") or {}),
         "coverage": db.metrics_coverage(),
     }
