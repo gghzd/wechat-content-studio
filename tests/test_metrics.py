@@ -688,3 +688,18 @@ def test_account_history_requires_session():
     with pytest.raises(account_history.HistoryError) as exc:
         account_history.fetch_account_history("MzHbiz==")
     assert exc.value.code == "no_session"
+
+
+def test_account_history_cap_keeps_latest_articles():
+    from collector import account_history
+
+    items = [{"title": f"第{i}篇", "publish_ts": 1000 + i} for i in range(1, 6)]
+    kept, capped = account_history._cap_to_latest(items, 2)
+    assert capped is True
+    assert [it["title"] for it in kept] == ["第4篇", "第5篇"]
+
+    same, capped = account_history._cap_to_latest(items, 5)
+    assert capped is False and same == items
+
+    one, capped = account_history._cap_to_latest(items, 0)
+    assert capped is True and [it["title"] for it in one] == ["第5篇"]

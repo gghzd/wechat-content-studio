@@ -240,6 +240,14 @@ def _account_name_for_biz(biz: str) -> str:
         return ""
 
 
+def _cap_to_latest(items: list[dict[str, Any]], max_articles: int) -> tuple[list[dict[str, Any]], bool]:
+    """Keep at most max_articles entries, preferring the newest (items are sorted by publish_ts asc)."""
+    limit = max(1, int(max_articles))
+    if len(items) > limit:
+        return items[-limit:], True
+    return items, False
+
+
 def collect_account_history(
     biz: str,
     *,
@@ -271,11 +279,8 @@ def collect_account_history(
 
     emit(stage="list", done=0, total=0, ok=0, failed=0, current="", message="正在翻页读取公众号历史文章列表…")
     info = fetch_account_history(biz, since_ts=since_ts, until_ts=until_ts, max_pages=max_pages)
-    items = info["items"]
-    truncated = info["truncated"]
-    if len(items) > max_articles:
-        items = items[:max_articles]
-        truncated = True
+    items, capped = _cap_to_latest(info["items"], max_articles)
+    truncated = info["truncated"] or capped
     total_items = len(items)
     emit(stage="articles", done=0, total=total_items, ok=0, failed=0, current="",
          message=f"找到 {info['count']} 篇文章，开始逐篇抓取")
