@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from collector import db, wechat_metrics  # noqa: E402
+from collector import db, remote_sync, wechat_metrics  # noqa: E402
 
 db.init_db()
 
@@ -77,6 +77,9 @@ class WeChatCapture:
             elif kind == "session" and summary.get("key_updated"):
                 who = summary.get("key_account") or summary.get("key_biz") or "未知公众号"
                 db.log("info", f"抓包更新会话 key：当前 key 属于「{who}」")
+            if summary.get("handled"):
+                # Configured only on a machine that captures for a remote NAS/server.
+                remote_sync.maybe_push_session_async()
         except Exception as exc:  # never break the proxy
             try:
                 db.log("error", f"抓包处理异常: {exc.__class__.__name__}: {exc}")

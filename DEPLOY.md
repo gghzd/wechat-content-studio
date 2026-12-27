@@ -176,6 +176,39 @@ ports:
 - 环境变量：`TZ` 可改时区（默认 `Asia/Shanghai`）；如需修改端口，同时改 `ports` 映射与容器内 `WX_COLLECTOR_PORT`。
 - 若 NAS 上没有浏览器，可把 `ports` 改成 `8765:8765`，用局域网 IP 访问。
 
+### 远程部署（NAS / 服务器）+ 本机抓包自动同步
+
+服务器上没有电脑版微信，抓包助手只能在本地电脑跑。推荐链路：**本地电脑抓包 → 自动把会话推到远程研究台**，远程 24 小时在线。
+
+1. **远程实例设置同步口令**（必填，否则推送接口直接 403）。Docker 部署时在 `.env` 或环境里设置：
+
+   ```bash
+   # .env（与 docker-compose.yml 同目录）
+   WX_SYNC_TOKEN=用 openssl rand -hex 24 生成的长随机串
+   ```
+
+2. **远程实例不要裸奔**：保持默认 `127.0.0.1:8765:8765`，前面挂 Caddy / Nginx 做 HTTPS + Basic Auth；只把 `/api/capture/push` 排除在 Basic Auth 之外（它自己用 `X-Sync-Token` 校验）。Caddyfile 示例：
+
+   ```
+   wx.example.com {
+       @notpush not path /api/capture/push
+       basic_auth @notpush {
+           gavin <caddy hash-password 生成的哈希>
+       }
+       reverse_proxy wechat-studio:8765
+   }
+   ```
+
+3. **本地电脑**（跑着抓包助手、能登录微信的那台）打开「数据同步」页 →「远程同步」卡片，填远程地址（如 `https://wx.example.com`）和同步口令 →「保存配置」→「立即推送」。看到「已推送到远程研究台（key 属于…）」即通。
+4. 之后本地抓包助手每捕获到新会话、切换公众号 key、打开新文章（记录 `appmsg_token`），1.5 秒去抖后自动推送；远程刷新指标、抓历史文章就不用再手工粘贴 cURL。
+5. 验证服务端：`curl -s -o /dev/null -w '%{http_code}' -X POST https://wx.example.com/api/capture/push -H 'X-Sync-Token: 口令' -H 'Content-Type: application/json' -d '{"session":{}}'`，返回 `400`（口令对了但内容不全）说明鉴权通了；`403` 是口令不对或没设 `WX_SYNC_TOKEN`。
+
+注意事项：
+
+- 同步内容含微信 Cookie / key / appmsg_token，**远程地址务必用 HTTPS**，同步口令按密码对待；本地配置（地址 + 口令）存在本机 `data/collector.db` 的 `config` 表，可随时「清除配置」。
+- 微信 4.x 的 key 按公众号发放，`appmsg_token` 按文章发放：本地还是要先在微信里打开目标公众号的文章，新 key / token 才会被抓到并推过去。
+- 会话 15–30 分钟过期，远程刷新时若提示过期，本地重新打开一次目标文章即可，推送会自动更新远程会话。
+
 ---
 
 ## C. 手动启动 / 二次开发
@@ -202,6 +235,7 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8765
 | `WX_COLLECTOR_DATA` | `<项目>/data` | 数据目录（SQLite、图片、日志）；Docker 内为 `/data` |
 | `WX_COLLECTOR_EXPORT_DIR` | `<数据目录>/exports` | 导出目录 |
 | `WX_CAPTURE_PORT` | `8899` | 抓包助手监听端口 |
+| `WX_SYNC_TOKEN` | 空 | 远程实例专用：接收本机抓包会话推送的共享口令；留空则关闭 `POST /api/capture/push` |
 | `WX_COLLECTOR_NO_OPEN` | `0` | 设为 `1` 时启动后不自动开浏览器 |
 | `PYTHON_BIN` | `python3` | `start.sh` / `capture.sh` 使用的 Python 解释器 |
 

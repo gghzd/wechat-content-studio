@@ -632,6 +632,21 @@
         <p class="muted small">会话（Cookie / pass_ticket / appmsg_token 等）只保存在本机 SQLite 的 config 表里，只用于向 mp.weixin.qq.com 请求文章页和互动数据接口，不经过任何第三方服务器，随时可以一键清除。页面默认只显示会话状态，不展示敏感参数值。</p>
       </div>
 
+      <div class="card">
+        <div class="card-head"><h2>远程同步（本机抓包 → 远程研究台，可选）</h2><span class="pill">NAS / 服务器部署</span></div>
+        <p class="muted small">在这台<b>会抓包的本地电脑</b>填写远程研究台地址和同步口令并保存。抓包助手抓到会话（或在微信里换公众号、打开新文章）后，会自动把会话和文章 token 推送到远程，远程服务不需要手动粘贴 cURL。远程服务端要设置环境变量 <code>WX_SYNC_TOKEN</code>（值等于这里的「同步口令」）；远程地址请用 HTTPS。未保存配置时不会发送任何数据。</p>
+        <div class="form-grid">
+          <label><span>远程研究台地址</span><input class="input" id="remote-url" placeholder="https://wx.example.com"></label>
+          <label><span>同步口令</span><input class="input" id="remote-token" type="password" placeholder="与服务端 WX_SYNC_TOKEN 一致（留空表示不修改）" autocomplete="off"></label>
+        </div>
+        <div class="form-row">
+          <button class="btn btn-sm btn-primary" id="btn-remote-save">保存配置</button>
+          <button class="btn btn-sm" id="btn-remote-sync">立即推送</button>
+          <button class="btn btn-sm btn-danger" id="btn-remote-clear">清除配置</button>
+          <span class="muted small" id="remote-hint"></span>
+        </div>
+      </div>
+
       <div class="grid-2 metrics-grid">
         <div class="card">
           <div class="card-head"><h2>方式一：本地抓包捕获（推荐）</h2><span class="pill">mitmproxy</span></div>

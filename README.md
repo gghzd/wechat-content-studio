@@ -60,6 +60,7 @@
 | 文章 / 合集采集 | 粘贴任意公开文章链接或合集链接，批量抓取正文、图片、作者、发布时间、封面与视频引用；可逐项关闭正文 / 图片 / 视频采集 |
 | 历史文章翻页 | 用你自己的微信会话按时间段拉取**任意公众号**的历史文章列表（修复 `can_msg_continue=0` 但 `next_offset` 仍前进的提前终止问题） |
 | 互动数据 | 通过电脑版微信的本地抓包会话或粘贴 cURL，拉取阅读、赞、推荐（在看）、分享、收藏、留言数与评论正文，按篇绑定 `appmsg_token`，保留每次快照 |
+| 远程同步 | 本机抓包、远程（NAS / 服务器）服务：在「数据同步」页填远程地址与同步口令后，抓包助手捕获到新会话或文章 token 时自动推送到远程，远程服务无需手工粘贴 cURL；服务端用 `WX_SYNC_TOKEN` 校验 |
 | 官方接口 | 同步**你自己的公众号**已发布文章与官方统计 |
 | 数据分析 | 爆款发现（爆款倍数 + 分级 + 类型）、阅读×传播四象限气泡图、低阅读基线账号爆款、发文表现 vs 实际阅读增长、分享率分析、选题研究（本地规则 + 可选大模型） |
 | 公众号画像 | 账号表现趋势、发文时间热力图、内容类型分布、标题风格、爆款规律、对标账号横向对比 |
@@ -304,6 +305,7 @@ data/
 ### 数据同步（原「互动数据」）
 
 - 会话管理：抓包捕获或粘贴 cURL / 原始请求导入；敏感参数默认折叠脱敏；可清除会话；
+- 远程同步（可选）：在**本地电脑**的「数据同步」页填远程研究台地址和同步口令，保存后抓包助手抓到新会话或文章 token 会自动推送到远程（`POST /api/capture/push`，服务端要设置环境变量 `WX_SYNC_TOKEN`，远程地址走 HTTPS）；也可点「立即推送」手动推一次；
 - 刷新互动数据：最近 N 篇、已选文章、预览抽屉单篇刷新；先绑定了 `appmsg_token` 的文章直接调用 `getappmsgext`，未在微信打开过的文章直接提示 `no_article_token` 且不发请求；
 - 展示刷新结果明细、评论抓取情况、字段来源说明与调用日志。
 
@@ -353,6 +355,7 @@ data/
 | `WX_COLLECTOR_EXPORT_DIR` | `<数据目录>/exports` | 导出目录 |
 | `WX_COLLECTOR_PORT` | `8765` | 服务端口（默认仅监听 `127.0.0.1`） |
 | `WX_CAPTURE_PORT` | `8899` | 抓包助手端口（仅监听 `127.0.0.1`） |
+| `WX_SYNC_TOKEN` | 空 | 仅远程实例设置：允许本机抓包助手推送会话的共享口令；留空则 `POST /api/capture/push` 一律拒绝 |
 
 ---
 
@@ -389,6 +392,8 @@ data/
 |---|---|
 | `GET /api/capture/status` | 抓包会话状态（脱敏） |
 | `POST /api/capture/import` / `POST /api/capture/clear` | 导入 cURL / 清除会话 |
+| `POST /api/capture/push` | 远程实例接收本机推送的会话（请求头 `X-Sync-Token`，与 `WX_SYNC_TOKEN` 一致） |
+| `GET /api/remote/config` · `POST /api/remote/config` · `POST /api/remote/sync` | 本机查看/保存/清除远程同步配置，立即推送一次 |
 | `POST /api/metrics/refresh` | 刷新互动数据（默认同步；`async_mode: true` 返回任务） |
 
 ### 分析（v0.5.0 口径）
@@ -482,7 +487,7 @@ wechat-article-collector/
 .venv/bin/python -m pytest -q tests/
 ```
 
-当前 **61 项通过**（`tests/test_install.py` 覆盖 Windows 一键安装脚本的参数、pip 命令与 PowerShell 脚本转义；`tests/test_v05_analytics.py` 覆盖 v0.5.x 分析口径）：
+当前 **63 项通过**（`tests/test_install.py` 覆盖 Windows 一键安装脚本的参数、pip 命令与 PowerShell 脚本转义；`tests/test_v05_analytics.py` 覆盖 v0.5.x 分析口径）：
 
 - 爆款倍数、六级分级、五类爆款类型（多选）、低可信度与低基线不计算；
 - 四象限坐标轴 / 中位数 / 象限计数 / 气泡与限流；

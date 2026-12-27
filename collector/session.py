@@ -253,6 +253,19 @@ def merge_session(incoming: dict[str, Any], *, source: str = "manual", touch: bo
             "captured_at": int(article_token.get("captured_at") or time.time()),
         }
         session["article_tokens"] = _prune_tokens(tokens)
+    # Wholesale per-article token map, e.g. a session pushed from another machine.
+    if isinstance(incoming.get("article_tokens"), dict):
+        tokens = dict(session.get("article_tokens") or {})
+        for key, entry in incoming["article_tokens"].items():
+            if not isinstance(entry, dict) or not entry.get("token"):
+                continue
+            prev = tokens.get(key) or {}
+            tokens[str(key)] = {
+                "token": str(entry["token"]),
+                "sn": str(entry.get("sn") or prev.get("sn") or ""),
+                "captured_at": int(entry.get("captured_at") or time.time()),
+            }
+        session["article_tokens"] = _prune_tokens(tokens)
     if touch:
         session["source"] = source or session.get("source") or "manual"
         session["updated_at"] = int(time.time())

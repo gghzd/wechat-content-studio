@@ -1517,6 +1517,64 @@ async function loadCapture() {
   } catch (e) {
     $("#cap-session").innerHTML = `<div class="empty">${esc(e.message)}</div>`;
   }
+  loadRemoteConfig();
+}
+
+function renderRemoteConfig(cfg) {
+  state.remote = cfg || {};
+  const urlEl = $("#remote-url");
+  const tokEl = $("#remote-token");
+  const hint = $("#remote-hint");
+  if (!urlEl || !tokEl || !hint) return;
+  urlEl.value = state.remote.url || "";
+  tokEl.value = "";
+  tokEl.placeholder = state.remote.token_set
+    ? `已保存（${state.remote.token_masked}），留空不修改`
+    : "与服务端 WX_SYNC_TOKEN 一致";
+  hint.textContent = state.remote.enabled
+    ? "已启用：抓包助手抓到新会话会自动推送到远程"
+    : "未启用（保存地址和口令后生效）";
+}
+
+async function loadRemoteConfig() {
+  try {
+    const cfg = await api("/api/remote/config");
+    renderRemoteConfig(cfg);
+  } catch (e) { /* ignore */ }
+}
+
+async function saveRemoteConfig() {
+  const url = $("#remote-url").value.trim();
+  const token = $("#remote-token").value.trim();
+  if (url && !/^https?:\/\//i.test(url)) { toast("远程地址需以 http:// 或 https:// 开头", true); return; }
+  if (url && !token && !(state.remote && state.remote.token_set)) {
+    toast("请填写同步口令（与服务端环境变量 WX_SYNC_TOKEN 一致）", true);
+    return;
+  }
+  try {
+    const cfg = await api("/api/remote/config", { method: "POST", body: { url, token } });
+    renderRemoteConfig(cfg);
+    toast(cfg.enabled ? "远程同步配置已保存" : "已保存（地址为空，未启用远程同步）");
+  } catch (e) { toast(e.message, true); }
+}
+
+async function pushRemoteNow() {
+  const btn = $("#btn-remote-sync");
+  setLoading(btn, true, "推送中…");
+  try {
+    const res = await api("/api/remote/sync", { method: "POST" });
+    toast(res.detail || (res.ok ? "已推送" : "推送失败"), !res.ok);
+  } catch (e) { toast(e.message, true); } finally { setLoading(btn, false); }
+}
+
+async function clearRemoteConfig() {
+  if (!confirm("确定清除远程同步配置吗？清除后抓包助手不再把会话推送到远程研究台。")) return;
+  try {
+    const cfg = await api("/api/remote/config", { method: "POST", body: { clear: true } });
+    renderRemoteConfig(cfg);
+    $("#remote-url").value = "";
+    toast("已清除远程同步配置");
+  } catch (e) { toast(e.message, true); }
 }
 
 async function loadCaptureQuiet() {
@@ -2347,6 +2405,9 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#btn-cap-reload").addEventListener("click", loadCapture);
   $("#btn-cap-clear").addEventListener("click", clearSession);
   $("#btn-cap-import").addEventListener("click", importCurl);
+  $("#btn-remote-save").addEventListener("click", saveRemoteConfig);
+  $("#btn-remote-sync").addEventListener("click", pushRemoteNow);
+  $("#btn-remote-clear").addEventListener("click", clearRemoteConfig);
   $("#btn-copy-cap-cmd").addEventListener("click", async () => {
     const text = $("#cap-start-cmd").textContent;
     try { await navigator.clipboard.writeText(text); toast("已复制启动命令"); }

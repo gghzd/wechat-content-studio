@@ -11,6 +11,8 @@ services:
       - wx-data:/data
     environment:
       TZ: Asia/Shanghai
+      # 可选：远程同步口令。设置后，本地抓包助手可把微信会话推送到本实例；留空则关闭
+      WX_SYNC_TOKEN: ${WX_SYNC_TOKEN:-}
     restart: unless-stopped
 
 volumes:

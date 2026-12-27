@@ -1,6 +1,7 @@
 """FastAPI application for the local WeChat article collector."""
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import shutil
@@ -9,12 +10,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from collector import account_history, analytics, db, exporter, session as session_store, tasks, wechat_metrics
+from collector import account_history, analytics, db, exporter, remote_sync, session as session_store, tasks, wechat_metrics
 from collector.account_history import HistoryError
 from collector.analytics import AIError
 from collector.config import (
@@ -77,6 +78,16 @@ class DeleteRequest(BaseModel):
 
 class CaptureImportRequest(BaseModel):
     curl: str
+
+
+class RemoteConfigRequest(BaseModel):
+    url: str = ""
+    token: str = ""
+    clear: bool = False
+
+
+class CapturePushRequest(BaseModel):
+    session: dict[str, Any]
 
 
 class RefreshMetricsRequest(BaseModel):
@@ -489,6 +500,64 @@ def api_capture_clear():
     session_store.clear_session()
     db.log("info", "已清除本地微信会话")
     return {"session": session_store.status(), "proxy": _capture_help()}
+
+
+@app.post("/api/capture/push")
+def api_capture_push(req: CapturePushRequest, request: Request):
+    """Receive a session pushed by a local capture helper (remote/NAS mode).
+
+    Protected by the shared ``WX_SYNC_TOKEN`` env var on the server, not by the
+    local UI login (there is none). Disabled when the env var is unset so a
+    public deployment never accepts anonymous session writes.
+    """
+    expected = (os.environ.get("WX_SYNC_TOKEN") or "").strip()
+    if not expected:
+        raise HTTPException(
+            status_code=403,
+            detail="远程同步未启用：请在服务端设置环境变量 WX_SYNC_TOKEN（与本地填写的同步口令一致）",
+        )
+    got = (request.headers.get("x-sync-token") or "").strip()
+    if not got or not hmac.compare_digest(got.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="同步口令不正确")
+    err = remote_sync.validate_session_payload(req.session)
+    if err:
+        raise HTTPException(status_code=400, detail=err)
+    merged = session_store.merge_session(req.session, source="remote-sync")
+    status = session_store.status()
+    who = status.get("key_account") or status.get("key_biz") or "未识别公众号"
+    client_ip = request.client.host if request.client else ""
+    db.log("info", f"远程同步：收到本地抓包推送的微信会话（key 属于「{who}」）{('来自 ' + client_ip) if client_ip else ''}")
+    return {
+        "ok": True,
+        "updated_time": status.get("updated_time", ""),
+        "key_biz": merged.get("key_biz", ""),
+        "key_account": status.get("key_account", ""),
+    }
+
+
+@app.get("/api/remote/config")
+def api_remote_config_get():
+    return remote_sync.public_config()
+
+
+@app.post("/api/remote/config")
+def api_remote_config_save(req: RemoteConfigRequest):
+    try:
+        cfg = remote_sync.save_config(req.url, req.token, clear=req.clear)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db.log("info", "远程同步配置已" + ("清除" if req.clear or not cfg["url"] else "保存"))
+    return cfg
+
+
+@app.post("/api/remote/sync")
+def api_remote_sync():
+    res = remote_sync.push_session(force=True)
+    if res.get("ok"):
+        db.log("info", f"远程同步（手动）：{res.get('detail')}")
+    elif not res.get("skipped"):
+        db.log("warn", f"远程同步（手动）失败：{res.get('detail')}")
+    return res
 
 
 @app.post("/api/metrics/refresh")

@@ -12,7 +12,7 @@
 - `collector/config.py`：路径、端口、版本与作者常量；数据目录可用 `WX_COLLECTOR_DATA` 覆盖（默认 `BASE_DIR/data`）。
 - `collector/db.py`：SQLite 建表/迁移、快照、评论、级联删除。
 - `collector/fetcher.py`、`account_history.py`、`parser.py`：公开页抓取、历史文章翻页、正文解析、图片下载。
-- `collector/session.py`、`wechat_metrics.py`、`capture_proxy.py`、`wechat_api.py`：微信会话保存/脱敏、cURL 解析、`getappmsgext` / `appmsg_comment` 批量刷新、mitmproxy 插件、官方接口。
+- `collector/session.py`、`wechat_metrics.py`、`capture_proxy.py`、`wechat_api.py`：微信会话保存/脱敏、cURL 解析、`getappmsgext` / `appmsg_comment` 批量刷新、mitmproxy 插件、官方接口。`collector/remote_sync.py`：本机抓包会话自动推送到远程实例（`/api/capture/push`，服务端用 `WX_SYNC_TOKEN` 校验）。
 - `collector/analytics.py`：分析层（v0.5.x 口径），`hot_report` / `quadrant_report` / `small_report` / `growth_report` / `share_report` / `topics_report` / `account_profile` / `article_insight`。
 - `collector/tasks.py`：内存后台任务（进度/日志/取消）；`exporter.py`：导出；`collector/mcp_server.py`：MCP 工具。
 - `static/`：原生 HTML/CSS/JS 前端（`index.html`、`style.css`、`app.js`，纯 SVG 图表，无构建步骤）。
@@ -24,14 +24,14 @@
 - 分析口径改动必须同步 `tests/` 与 README「核心指标口径」；口径是：爆款倍数 = 本篇阅读 ÷ 该账号此前最多 20 篇同位置可比文章中位阅读（`MIN_BASELINE_READ=50`、`HOT_MULTIPLE_MIN=3.0`、`MAX_COMPARABLE=20`、`MIN_CONFIDENT_SAMPLES=10`、`MIN_PRIOR_SAMPLES=5`）。
 - 前端无框架、无构建：改 `static/index.html` / `app.js` / `style.css` 后 `node --check static/app.js`，并核对 JS 引用的 DOM id 在 HTML 中都存在。
 - 文案与界面只写已实现的功能，不承诺未实现能力；不暴露会话敏感字段（默认折叠、接口脱敏）。
-- 不引入云端同步、遥测、授权码或后门；保持「本地运行、数据留本机」的边界。
+- 不引入默认开启的云端同步、遥测、授权码或后门；保持「本地运行、数据留本机」的边界（远程同步是用户显式配置的本机→自有服务器推送，默认关闭）。
 - 测试文件名按字母序运行：分析类测试文件命名要排在 `test_core.py` 之后（如 `test_v05_analytics.py`），避免抢先设置 `WX_COLLECTOR_DATA` 影响其他测试。
 
 ## 测试
 
 ```bash
 cd ~/Desktop/Dev/wechat-article-collector
-.venv/bin/python -m pytest -q tests/      # 当前 61 passed
+.venv/bin/python -m pytest -q tests/      # 当前 63 passed
 ```
 
 改了启动器/安装器时补跑 `tests/test_install.py`；改了分析口径时跑 `tests/test_v05_analytics.py`。
@@ -64,6 +64,6 @@ cd ~/Desktop/Dev/wechat-article-collector
 ## 接续入口
 
 1. 先读 `README.md`（功能、API、口径、备份恢复）与 `CHANGELOG.md`（已实现功能）。
-2. 改代码前跑一遍 `pytest`，确认基线 61 passed；跑 `git status` 确认工作区干净。
+2. 改代码前跑一遍 `pytest`，确认基线 63 passed；跑 `git status` 确认工作区干净。
 3. 需要微信会话才能实测的接口，用隔离数据验证，不打印、不提交真实 token。
 4. 需要登记到 LifeOS 工具清单时，用 `~/Desktop/Dev/Scripts/tool-registry/register.py wechat-article-collector`（先预览再 `--apply`，根目录 `tool.json` 的字段变化时同步）。

@@ -572,3 +572,109 @@ def test_articles_list_returns_all_filtered_ids_for_cross_page_select():
     page = client.get("/").text
     assert "check-all-filtered" in page and "批量下载" in page
     assert "check-all-filtered" in client.get("/static/app.js").text
+
+
+def test_capture_push_endpoint_requires_token_and_merges_remote_session(monkeypatch):
+    """远程（NAS）实例接收本机推送的会话：无开关拒绝、错误口令拒绝、正确口令合并会话与文章 token。"""
+    import json as _json
+    from fastapi.testclient import TestClient
+    import app as app_module
+    from collector import session as session_store
+
+    client = TestClient(app_module.app)
+    biz = "MzPush" + uuid.uuid4().hex[:6] + "=="
+    name = f"远程推送号-{uuid.uuid4().hex[:6]}"
+    _CREATED.append(db.upsert_account(name, biz))
+    incoming = {
+        "cookies": {"wap_sid2": "H", "wxuin": "1"},
+        "cookie": "wap_sid2=H; wxuin=1",
+        "params": {"pass_ticket": "PT", "key": "K" * 256, "uin": "1", "appmsg_token": "AT"},
+        "user_agent": "UA",
+        "last_article_url": f"https://mp.weixin.qq.com/s?__biz={biz}&mid=9&idx=1",
+        "key_biz": biz,
+        "article_tokens": {f"{biz}|9|1": {"token": "T1", "sn": "S1", "captured_at": int(time.time())}},
+    }
+    try:
+        session_store.clear_session()
+        monkeypatch.delenv("WX_SYNC_TOKEN", raising=False)
+        r = client.post("/api/capture/push", json={"session": incoming})
+        assert r.status_code == 403 and "WX_SYNC_TOKEN" in r.json()["detail"]
+
+        monkeypatch.setenv("WX_SYNC_TOKEN", "sync-secret-123")
+        r = client.post("/api/capture/push", json={"session": incoming}, headers={"X-Sync-Token": "wrong"})
+        assert r.status_code == 403
+        r = client.post("/api/capture/push", json={"session": {"cookies": {}, "params": {}}}, headers={"X-Sync-Token": "sync-secret-123"})
+        assert r.status_code == 400
+
+        r = client.post("/api/capture/push", json={"session": incoming}, headers={"X-Sync-Token": "sync-secret-123"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["ok"] is True and body["key_biz"] == biz and name in body["key_account"]
+        st = session_store.get_session()
+        assert st["params"]["key"] == "K" * 256 and st["params"]["pass_ticket"] == "PT"
+        assert st["key_biz"] == biz
+        assert st["article_tokens"][f"{biz}|9|1"]["token"] == "T1"
+        assert session_store.is_usable()
+        # 响应与脱敏配置都不应回显原始 key / 口令
+        assert "K" * 64 not in _json.dumps(body, ensure_ascii=False)
+    finally:
+        session_store.clear_session()
+
+
+def test_remote_sync_local_config_push_and_dedupe(monkeypatch):
+    """本机端：保存配置（口令脱敏）、推送到 /api/capture/push、会话未变时跳过、异步去抖触发。"""
+    import threading
+    from collector import remote_sync, session as session_store, wechat_metrics
+
+    session_store.clear_session()
+    try:
+        cfg = remote_sync.save_config("https://nas.example.com/", "tok-123456")
+        assert cfg["url"] == "https://nas.example.com" and cfg["enabled"] and cfg["token_set"]
+        assert "tok-123456" not in str(cfg) and cfg["token_masked"].startswith("to")
+        with pytest.raises(ValueError):
+            remote_sync.save_config("ftp://bad.example.com", "x")
+
+        inc = wechat_metrics.extract_session_from_request(
+            "GET",
+            "https://mp.weixin.qq.com/s?__biz=MzA==&mid=1&idx=1&sn=s1&key=K&pass_ticket=PT&uin=U&appmsg_token=AT",
+            {"cookie": "wap_sid2=H; wxuin=1", "user-agent": "UA"},
+        )
+        session_store.merge_session(inc, source="test")
+
+        calls = []
+        done = threading.Event()
+
+        class FakeResp:
+            status_code = 200
+            text = ""
+
+            def json(self):
+                return {"ok": True, "updated_time": "2026-12-27 21:00:00", "key_biz": "MzA==", "key_account": "远程号"}
+
+        def fake_post(url, payload, token, timeout):
+            calls.append((url, payload, token))
+            done.set()
+            return FakeResp()
+
+        monkeypatch.setattr(remote_sync, "_post_json", fake_post)
+        res = remote_sync.push_session(force=True)
+        assert res["ok"] and "远程号" in res["detail"]
+        assert calls[0][0] == "https://nas.example.com/api/capture/push"
+        assert calls[0][1]["session"]["params"]["key"] == "K"
+        assert calls[0][2] == "tok-123456"
+        assert len(calls) == 1
+
+        res2 = remote_sync.push_session(force=False)
+        assert res2.get("skipped") and len(calls) == 1
+
+        # 自动路径：抓包助手每处理一个请求就调用，1.5s 去抖后真正发出
+        monkeypatch.setattr(remote_sync, "DEBOUNCE_SECONDS", 0.01)
+        remote_sync.save_config("https://nas.example.com", "tok-123456")
+        calls.clear()
+        done.clear()
+        remote_sync.maybe_push_session_async()
+        assert done.wait(2.0), "异步推送没有触发"
+        assert len(calls) == 1
+    finally:
+        remote_sync.save_config(clear=True)
+        session_store.clear_session()
