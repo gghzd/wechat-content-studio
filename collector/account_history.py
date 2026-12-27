@@ -106,7 +106,10 @@ def _parse_general_msg_list(raw: Any) -> list[dict[str, Any]]:
     return entries
 
 
-def _request_page(client: httpx.Client, biz: str, offset: int, count: int, session: dict[str, Any]) -> dict[str, Any]:
+def _request_page(
+    client: httpx.Client, biz: str, offset: int, count: int, session: dict[str, Any],
+    *, key_from_cache: bool = False,
+) -> dict[str, Any]:
     params = session.get("params") or {}
     q = {
         "action": "getmsg", "__biz": biz, "f": "json", "offset": str(offset), "count": str(count),
@@ -148,16 +151,22 @@ def _request_page(client: httpx.Client, biz: str, offset: int, count: int, sessi
             # for account B ("ret=-3 no session"). Tell the user exactly which
             # account's article to open.
             target = db.account_name_by_biz(biz)
-            key_biz = str(session.get("key_biz") or "")
-            if key_biz and key_biz != biz:
-                cur = db.account_name_by_biz(key_biz) or key_biz
-                target_label = f"「{target}」" if target else "目标公众号"
+            target_label = f"「{target}」" if target else "目标公众号"
+            if key_from_cache:
                 tip = (
-                    f"；微信 4.x 的会话 key 按公众号发放：当前 key 来自「{cur}」，"
-                    f"而这次要抓的是{target_label}。请先在电脑版微信里打开一次{target_label}的任意文章，再回来重试"
+                    f"；之前从{target_label}抓到的 key 已失效（可能已过期）。"
+                    f"请先在电脑版微信里打开一次{target_label}的任意文章，再回来重试"
                 )
             else:
-                tip = "；请确认刚才在电脑版微信里打开的是这个公众号的文章（key 按公众号发放），重开后若仍失败可稍等半分钟再试"
+                key_biz = str(session.get("key_biz") or "")
+                if key_biz and key_biz != biz:
+                    cur = db.account_name_by_biz(key_biz) or key_biz
+                    tip = (
+                        f"；微信 4.x 的会话 key 按公众号发放：当前 key 来自「{cur}」，"
+                        f"而这次要抓的是{target_label}。请先在电脑版微信里打开一次{target_label}的任意文章，再回来重试"
+                    )
+                else:
+                    tip = "；请确认刚才在电脑版微信里打开的是这个公众号的文章（key 按公众号发放），重开后若仍失败可稍等半分钟再试"
         raise HistoryError(f"历史消息接口返回 ret={ret} {msg}{tip}", code)
     return data
 
@@ -175,7 +184,7 @@ def fetch_account_history(
     """Return the account's articles whose publish_ts is in [since_ts, until_ts]."""
     if not session_store.is_usable():
         raise HistoryError("还没有可用的微信会话：请先在「互动数据」页导入 cURL 或开启抓包捕获。", "no_session")
-    session = session_store.get_session()
+    session, used_cached = session_store.session_for_biz(session_store.get_session(), biz)
     pages = 0
     scanned = 0
     offset = 0
@@ -188,7 +197,12 @@ def fetch_account_history(
         client = httpx.Client(timeout=20, follow_redirects=True)
     try:
         while pages < min(int(max_pages), MAX_PAGES_HARD):
-            data = _request_page(client, biz, offset, count, session)
+            try:
+                data = _request_page(client, biz, offset, count, session, key_from_cache=used_cached)
+            except HistoryError as exc:
+                if used_cached and exc.code == "session_expired" and "ret=-3" in str(exc):
+                    session_store.forget_biz_key(biz)
+                raise
             pages += 1
             batch = _parse_general_msg_list(data.get("general_msg_list"))
             if not batch:
@@ -244,6 +258,7 @@ def fetch_account_history(
         "until_ts": until_ts,
         "items": items,
         "account_name": _account_name_for_biz(biz),
+        "key_source": "cached" if used_cached else "current",
     }
 
 

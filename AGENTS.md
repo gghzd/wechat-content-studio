@@ -12,7 +12,7 @@
 - `collector/config.py`：路径、端口、版本与作者常量；数据目录可用 `WX_COLLECTOR_DATA` 覆盖（默认 `BASE_DIR/data`）。
 - `collector/db.py`：SQLite 建表/迁移、快照、评论、级联删除。
 - `collector/fetcher.py`、`account_history.py`、`parser.py`：公开页抓取、历史文章翻页、正文解析、图片下载。
-- `collector/session.py`、`wechat_metrics.py`、`capture_proxy.py`、`wechat_api.py`：微信会话保存/脱敏、cURL 解析、`getappmsgext` / `appmsg_comment` 批量刷新、mitmproxy 插件、官方接口。`collector/remote_sync.py`：本机抓包会话自动推送到远程实例（`/api/capture/push`，服务端用 `WX_SYNC_TOKEN` 校验）。
+- `collector/session.py`、`wechat_metrics.py`、`capture_proxy.py`、`wechat_api.py`：微信会话保存/脱敏、cURL 解析、`getappmsgext` / `appmsg_comment` 批量刷新、mitmproxy 插件、官方接口。`collector/remote_sync.py`：本机抓包会话自动推送到远程实例（`/api/capture/push`，服务端用 `WX_SYNC_TOKEN` 校验）。会话里 `biz_keys` 按公众号缓存微信 4.x 的 profile_ext key，`fetch_account_history` 用 `session_for_biz()` 自动选目标号的 key（被拒时 `forget_biz_key()` 清掉并提示重开）。
 - `collector/analytics.py`：分析层（v0.5.x 口径），`hot_report` / `quadrant_report` / `small_report` / `growth_report` / `share_report` / `topics_report` / `account_profile` / `article_insight`。
 - `collector/tasks.py`：内存后台任务（进度/日志/取消）；`exporter.py`：导出；`collector/mcp_server.py`：MCP 工具。
 - `static/`：原生 HTML/CSS/JS 前端（`index.html`、`style.css`、`app.js`，纯 SVG 图表，无构建步骤）。
@@ -31,7 +31,7 @@
 
 ```bash
 cd ~/Desktop/Dev/wechat-article-collector
-.venv/bin/python -m pytest -q tests/      # 当前 63 passed
+.venv/bin/python -m pytest -q tests/      # 当前 66 passed
 ```
 
 改了启动器/安装器时补跑 `tests/test_install.py`；改了分析口径时跑 `tests/test_v05_analytics.py`。
@@ -64,6 +64,6 @@ cd ~/Desktop/Dev/wechat-article-collector
 ## 接续入口
 
 1. 先读 `README.md`（功能、API、口径、备份恢复）与 `CHANGELOG.md`（已实现功能）。
-2. 改代码前跑一遍 `pytest`，确认基线 63 passed；跑 `git status` 确认工作区干净。
+2. 改代码前跑一遍 `pytest`，确认基线 66 passed；跑 `git status` 确认工作区干净。
 3. 需要微信会话才能实测的接口，用隔离数据验证，不打印、不提交真实 token。
 4. 需要登记到 LifeOS 工具清单时，用 `~/Desktop/Dev/Scripts/tool-registry/register.py wechat-article-collector`（先预览再 `--apply`，根目录 `tool.json` 的字段变化时同步）。

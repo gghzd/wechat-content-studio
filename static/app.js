@@ -1489,7 +1489,8 @@ function renderCaptureSession(s) {
     </div>
     <div class="kv"><span>捕获来源</span><span>${esc(s.source === "proxy" ? "本地抓包助手（mitmproxy）" : s.source === "curl" ? "粘贴 cURL / 原始请求" : s.source || "—")}</span></div>
     <div class="kv"><span>捕获时间</span><span>${esc(s.updated_time || "—")}${s.age_seconds != null ? `（${Math.round(s.age_seconds / 60)} 分钟前）` : ""}</span></div>
-    <div class="kv"><span>当前 key 对应公众号</span><span>${esc(s.key_account || s.key_biz || "—")}${s.key_biz ? "（微信 4.x 的 key 按公众号发放：抓哪个号的历史文章，先在电脑版微信打开一次该号的任意文章）" : ""}</span></div>
+    <div class="kv"><span>当前 key 对应公众号</span><span>${esc(s.key_account || s.key_biz || "—")}${s.key_biz ? "（微信 4.x 的 key 按公众号发放）" : ""}</span></div>
+    ${(s.cached_keys || []).length ? `<div class="kv"><span>已记住 key 的公众号</span><span>${(s.cached_keys || []).map((k) => esc(k.account || k.biz) + (k.is_current ? "（当前）" : "")).join("、")}（打开过文章的号都会记住，切到别的号后仍可抓它们的历史文章）</span></div>` : ""}
     <div class="kv"><span>Cookie 项</span><span>${esc((s.cookie_names || []).join("、") || "—")}</span></div>
     <div class="kv"><span>必要参数</span><span>${paramCount} 项（默认隐藏，仅显示脱敏值）</span></div>
     <details class="advanced session-sensitive"><summary>查看已脱敏的会话参数</summary><div class="kv-chips" style="margin-top:8px">${paramRows}</div></details>

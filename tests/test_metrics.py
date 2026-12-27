@@ -775,3 +775,112 @@ def test_jsmonitor_short_key_is_not_taken_as_profile_key():
     )
     assert not summary.get("handled")
     assert session_store.get_session()["params"].get("key", "") == before
+
+
+def test_history_uses_cached_key_of_other_account_after_switching():
+    """打开 B 号文章后，之前抓到的 A 号 key 仍缓存着，抓 A 号历史应自动换回 A 的 key。"""
+    from collector import account_history
+
+    acc_a = db.upsert_account("账号甲-CACHEKEY", "MzCachedA==")
+    acc_b = db.upsert_account("账号乙-CACHEKEY", "MzCachedB==")
+    try:
+        inc_a = wechat_metrics.extract_session_from_request(
+            "GET", "https://mp.weixin.qq.com/s?__biz=MzCachedA==&mid=1&idx=1&key=KEY-A-123&pass_ticket=PT&uin=U",
+            {"cookie": "wap_sid2=H; wxuin=1"},
+        )
+        session_store.merge_session(inc_a, source="test")
+        inc_b = wechat_metrics.extract_session_from_request(
+            "GET", "https://mp.weixin.qq.com/s?__biz=MzCachedB==&mid=2&idx=1&key=KEY-B-456&pass_ticket=PT&uin=U",
+            {"cookie": "wap_sid2=H; wxuin=1"},
+        )
+        session_store.merge_session(inc_b, source="test")
+
+        st = session_store.get_session()
+        assert st["key_biz"] == "MzCachedB==" and st["params"]["key"] == "KEY-B-456"
+        assert st["biz_keys"]["MzCachedA=="]["key"] == "KEY-A-123"
+        assert st["biz_keys"]["MzCachedB=="]["key"] == "KEY-B-456"
+        status = session_store.status()
+        names = [c["account"] for c in status["cached_keys"]]
+        assert "账号甲-CACHEKEY" in names and "账号乙-CACHEKEY" in names
+
+        seen_keys = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen_keys.append(request.url.params.get("key"))
+            entry = {
+                "comm_msg_info": {"datetime": 1797000000, "type": 49},
+                "app_msg_ext_info": {"title": "甲的文章",
+                                     "content_url": "http://mp.weixin.qq.com/s?__biz=MzCachedA==&amp;mid=9&amp;idx=1&amp;sn=s9"},
+            }
+            return httpx.Response(200, json={"ret": 0, "errmsg": "ok", "can_msg_continue": 0, "next_offset": 0,
+                                             "general_msg_list": json.dumps({"list": [entry]})})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        res = account_history.fetch_account_history("MzCachedA==", max_pages=1, delay_range=(0, 0), client=client)
+        assert res["count"] == 1 and res["key_source"] == "cached"
+        assert seen_keys == ["KEY-A-123"]
+        # 主会话里的当前 key 保持为 B 的，不被缓存 key 覆盖
+        assert session_store.get_session()["params"]["key"] == "KEY-B-456"
+        assert session_store.get_session()["key_biz"] == "MzCachedB=="
+    finally:
+        db.delete_account(acc_a)
+        db.delete_account(acc_b)
+
+
+def test_stale_cached_key_is_dropped_and_reported():
+    """缓存的 A 号 key 被拒（ret=-3）时清掉缓存，并明确提示重新打开 A 号文章。"""
+    from collector import account_history
+
+    acc_a = db.upsert_account("账号甲-STALEKEY", "MzStaleA==")
+    session_store.merge_session(wechat_metrics.extract_session_from_request(
+        "GET", "https://mp.weixin.qq.com/s?__biz=MzStaleA==&mid=1&idx=1&key=STALE-A&pass_ticket=PT&uin=U",
+        {"cookie": "wap_sid2=H; wxuin=1"},
+    ), source="test")
+    session_store.merge_session(wechat_metrics.extract_session_from_request(
+        "GET", "https://mp.weixin.qq.com/s?__biz=MzStaleB==&mid=2&idx=1&key=NEW-B&pass_ticket=PT&uin=U",
+        {"cookie": "wap_sid2=H; wxuin=1"},
+    ), source="test")
+    try:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"ret": -3, "errmsg": "no session"})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        with pytest.raises(account_history.HistoryError) as exc:
+            account_history.fetch_account_history("MzStaleA==", max_pages=1, delay_range=(0, 0), client=client)
+        msg = str(exc.value)
+        assert exc.value.code == "session_expired"
+        assert "账号甲-STALEKEY" in msg and "已失效" in msg
+        st = session_store.get_session()
+        assert "MzStaleA==" not in st["biz_keys"]
+        assert st["key_biz"] == "MzStaleB==" and st["params"]["key"] == "NEW-B"
+
+        # 缓存已清掉，再抓 A 走当前 key（属于 B），报错应说明当前 key 来自 B、要打开 A
+        with pytest.raises(account_history.HistoryError) as exc2:
+            account_history.fetch_account_history("MzStaleA==", max_pages=1, delay_range=(0, 0), client=client)
+        assert "账号甲-STALEKEY" in str(exc2.value) and "MzStaleB==" in str(exc2.value)
+    finally:
+        db.delete_account(acc_a)
+
+
+def test_remote_push_merges_biz_keys_cache():
+    """远程推送整份会话时，多公众号 key 缓存也要合并过去。"""
+    import time
+
+    session_store.clear_session()
+    session_store.merge_session(wechat_metrics.extract_session_from_request(
+        "GET", "https://mp.weixin.qq.com/s?__biz=MzPushA==&mid=1&idx=1&key=PA&pass_ticket=PT&uin=U",
+        {"cookie": "wap_sid2=H; wxuin=1"},
+    ), source="test")
+    inc = {
+        "cookies": {"wap_sid2": "H", "wxuin": "1"},
+        "params": {"pass_ticket": "PT", "key": "PB", "uin": "U"},
+        "key_biz": "MzPushB==",
+        "biz_keys": {
+            "MzPushA==": {"key": "PA", "captured_at": int(time.time())},
+            "MzPushB==": {"key": "PB", "captured_at": int(time.time())},
+        },
+    }
+    merged = session_store.merge_session(inc, source="remote-sync")
+    assert merged["key_biz"] == "MzPushB=="
+    assert merged["biz_keys"]["MzPushA=="]["key"] == "PA"
+    assert merged["biz_keys"]["MzPushB=="]["key"] == "PB"
