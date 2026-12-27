@@ -167,7 +167,7 @@
       <div class="card">
         <div class="card-head">
           <h2>已采集公众号</h2>
-          <span class="muted small">点击「画像」查看该号趋势、发文热力图、内容类型与对标对比</span>
+          <span class="muted small">点「分类/标签」给公众号归类，文章库左侧目录会按分类树状展示；点「画像」查看趋势与对标对比</span>
         </div>
         <div class="table-wrap"><table class="table" id="accounts-table"></table></div>
       </div>
@@ -231,43 +231,67 @@
 
     <!-- ============ 文章库 ============ -->
     <section class="view" id="view-articles">
-      <div class="card filter-card">
-        <div class="filters">
-          <input class="input" id="f-q" placeholder="搜索标题 / 作者 / 正文…">
-          <select class="input" id="f-account"><option value="">全部公众号</option></select>
-          <label class="date-label">从 <input class="input" type="date" id="f-from"></label>
-          <label class="date-label">到 <input class="input" type="date" id="f-to"></label>
-          <button class="btn btn-primary" id="btn-search">查询</button>
-          <button class="btn btn-ghost" id="btn-reset">重置</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="batch-bar">
-          <label class="check"><input type="checkbox" id="check-page"> 当页全选</label>
-          <label class="check" title="一次选中当前筛选条件下的全部文章；也可以翻页继续勾选，选好后统一批量下载或刷新"><input type="checkbox" id="check-all-filtered"> 全选筛选结果（跨页）</label>
-          <span class="muted" id="sel-count">已选 0 篇</span>
-          <button class="btn btn-sm btn-ghost" id="btn-clear-selection" hidden>清空所选</button>
-          <div class="batch-actions">
-            <button class="btn btn-sm btn-primary" id="btn-refresh-metrics">刷新互动数据</button>
-            <details class="dropdown" id="export-menu">
-              <summary class="btn btn-sm" title="把所选文章打包下载（支持跨页多选）">批量下载 ▾</summary>
-              <div class="dropdown-menu">
-                <button data-export="md,html">Markdown + HTML</button>
-                <button data-export="excel">Excel（含评论表）</button>
-                <button data-export="json">JSON</button>
-                <button data-export="txt">TXT 纯文本</button>
-              </div>
-            </details>
-            <button class="btn btn-sm" id="btn-density" title="切换紧凑 / 标准表格密度">紧凑密度</button>
-            <button class="btn btn-sm btn-danger" id="btn-delete">删除所选</button>
+      <div class="articles-layout">
+        <aside class="card acc-tree" id="acc-tree-card">
+          <div class="tree-head">
+            <span>公众号目录</span>
+            <span class="muted small" id="tree-count"></span>
           </div>
-        </div>
-        <div class="table-wrap"><table class="table articles-table" id="articles-table"></table></div>
-        <div class="pager">
-          <span class="muted small" id="page-info"></span>
-          <div>
-            <button class="btn btn-sm" id="btn-prev">上一页</button>
-            <button class="btn btn-sm" id="btn-next">下一页</button>
+          <input class="input input-sm tree-search" id="tree-search" placeholder="搜索公众号 / 分类 / 标签">
+          <div class="tree-body" id="acc-tree"></div>
+          <div class="muted small tree-note" id="tree-note"></div>
+        </aside>
+        <div class="articles-main">
+          <div class="card filter-card">
+            <div class="filters">
+              <input class="input" id="f-q" placeholder="搜索标题 / 作者 / 正文…">
+              <select class="input" id="f-account"><option value="">全部公众号</option></select>
+              <select class="input input-sm" id="f-tag"><option value="">全部标签</option></select>
+              <label class="date-label">从 <input class="input" type="date" id="f-from"></label>
+              <label class="date-label">到 <input class="input" type="date" id="f-to"></label>
+              <button class="btn btn-primary" id="btn-search">查询</button>
+              <button class="btn btn-ghost" id="btn-reset">重置</button>
+            </div>
+            <div class="filters filters-num">
+              <span class="filter-group-label">数据筛选</span>
+              <label class="date-label">阅读 <input class="input input-sm num-input" type="number" id="f-min-read" min="0" placeholder="最低"> – <input class="input input-sm num-input" type="number" id="f-max-read" min="0" placeholder="最高"></label>
+              <label class="date-label">赞 ≥ <input class="input input-sm num-input" type="number" id="f-min-like" min="0" placeholder="不限"></label>
+              <label class="date-label">推荐 ≥ <input class="input input-sm num-input" type="number" id="f-min-wow" min="0" placeholder="不限"></label>
+              <label class="date-label">分享 ≥ <input class="input input-sm num-input" type="number" id="f-min-share" min="0" placeholder="不限"></label>
+              <label class="date-label">收藏 ≥ <input class="input input-sm num-input" type="number" id="f-min-fav" min="0" placeholder="不限"></label>
+              <label class="date-label">评论 ≥ <input class="input input-sm num-input" type="number" id="f-min-comment" min="0" placeholder="不限"></label>
+              <span class="muted small" id="f-active-note"></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="batch-bar">
+              <label class="check"><input type="checkbox" id="check-page"> 当页全选</label>
+              <label class="check" title="一次选中当前筛选条件下的全部文章；也可以翻页继续勾选，选好后统一批量下载或刷新"><input type="checkbox" id="check-all-filtered"> 全选筛选结果（跨页）</label>
+              <span class="muted" id="sel-count">已选 0 篇</span>
+              <button class="btn btn-sm btn-ghost" id="btn-clear-selection" hidden>清空所选</button>
+              <div class="batch-actions">
+                <button class="btn btn-sm btn-primary" id="btn-refresh-metrics">刷新互动数据</button>
+                <details class="dropdown" id="export-menu">
+                  <summary class="btn btn-sm" title="把所选文章打包下载（支持跨页多选）">批量下载 ▾</summary>
+                  <div class="dropdown-menu">
+                    <button data-export="md,html">Markdown + HTML</button>
+                    <button data-export="excel">Excel（含评论表）</button>
+                    <button data-export="json">JSON</button>
+                    <button data-export="txt">TXT 纯文本</button>
+                  </div>
+                </details>
+                <button class="btn btn-sm" id="btn-density" title="切换紧凑 / 标准表格密度">紧凑密度</button>
+                <button class="btn btn-sm btn-danger" id="btn-delete">删除所选</button>
+              </div>
+            </div>
+            <div class="table-wrap"><table class="table articles-table" id="articles-table"></table></div>
+            <div class="pager">
+              <span class="muted small" id="page-info"></span>
+              <div>
+                <button class="btn btn-sm" id="btn-prev">上一页</button>
+                <button class="btn btn-sm" id="btn-next">下一页</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -811,6 +835,33 @@ Set-ItemProperty $k ProxyServer '127.0.0.1:8899'</pre>
   <div class="dock-meta">
     <span id="dock-stage"></span>
     <button class="icon-action" id="dock-open">查看任务</button>
+  </div>
+</div>
+
+<div class="modal-mask" id="acc-meta-mask" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="am-title">
+    <div class="modal-head">
+      <h3 id="am-title">分类与标签 · <span id="am-acc-name"></span></h3>
+      <button class="icon-btn" id="am-close" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="modal-field">
+        <span>分类（一级分组，可留空表示未分类）</span>
+        <input class="input" id="am-category" list="am-cat-list" maxlength="40" placeholder="例如：科技数码 / 个人成长 / 财经">
+        <datalist id="am-cat-list"></datalist>
+      </label>
+      <div class="chips" id="am-cat-suggest"></div>
+      <label class="modal-field">
+        <span>标签（多个用逗号分隔，最多 20 个）</span>
+        <input class="input" id="am-tags" placeholder="例如：头部, 日更, 对标">
+      </label>
+      <div class="chips" id="am-tag-suggest"></div>
+      <div class="muted small">点下方已有分类 / 标签可快速填入；保存后文章库左侧目录和标签筛选立即生效。</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-sm" id="am-cancel">取消</button>
+      <button class="btn btn-sm btn-primary" id="am-save">保存</button>
+    </div>
   </div>
 </div>
 

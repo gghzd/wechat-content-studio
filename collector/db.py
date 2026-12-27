@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -15,6 +16,8 @@ CREATE TABLE IF NOT EXISTS accounts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     biz TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL DEFAULT 0
 );
 
@@ -177,6 +180,11 @@ ARTICLE_EXTRA_COLUMNS = {
     "comments_updated_at": "INTEGER NOT NULL DEFAULT 0",
 }
 
+ACCOUNT_EXTRA_COLUMNS = {
+    "category": "TEXT NOT NULL DEFAULT ''",
+    "tags": "TEXT NOT NULL DEFAULT ''",  # JSON array of strings, e.g. ["头部","日更"]
+}
+
 
 def _migrate(conn: sqlite3.Connection) -> None:
     """Add columns introduced after the first release to existing databases."""
@@ -184,6 +192,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     for name, ddl in ARTICLE_EXTRA_COLUMNS.items():
         if name not in cols:
             conn.execute(f"ALTER TABLE articles ADD COLUMN {name} {ddl}")
+    acc_cols = {r["name"] for r in conn.execute("PRAGMA table_info(accounts)").fetchall()}
+    for name, ddl in ACCOUNT_EXTRA_COLUMNS.items():
+        if name not in acc_cols:
+            conn.execute(f"ALTER TABLE accounts ADD COLUMN {name} {ddl}")
 
 
 def init_db() -> None:
@@ -339,6 +351,35 @@ def get_article_assets(article_id: int) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
+def normalize_tags(tags: Iterable[str] | str | None) -> list[str]:
+    """Normalize account tags: strip, drop blanks/#, dedupe (order kept), cap length."""
+    if isinstance(tags, str):
+        raw: Iterable[Any] = re.split(r"[,，、;；\n]+", tags)
+    else:
+        raw = tags or []
+    out: list[str] = []
+    for item in raw:
+        text = str(item or "").strip().lstrip("#").strip()[:24]
+        if text and text not in out:
+            out.append(text)
+    return out[:20]
+
+
+def _parse_tags(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return normalize_tags(value)
+    text = str(value or "").strip()
+    if not text:
+        return []
+    try:
+        loaded = json.loads(text)
+        if isinstance(loaded, list):
+            return normalize_tags(loaded)
+    except Exception:
+        pass
+    return normalize_tags(text)
+
+
 def list_articles(
     q: str = "",
     account: str = "",
@@ -347,6 +388,17 @@ def list_articles(
     limit: int = 20,
     offset: int = 0,
     include_ids: bool = False,
+    category: str = "",
+    tag: str = "",
+    sort: str = "",
+    order: str = "",
+    min_read: int | None = None,
+    max_read: int | None = None,
+    min_like: int | None = None,
+    min_wow: int | None = None,
+    min_share: int | None = None,
+    min_fav: int | None = None,
+    min_comment: int | None = None,
 ) -> dict[str, Any]:
     where: list[str] = []
     params: list[Any] = []
@@ -357,22 +409,45 @@ def list_articles(
     if account:
         where.append("ac.name = ?")
         params.append(account)
+    if category:
+        if category == "__none__":
+            where.append("TRIM(COALESCE(ac.category,'')) = ''")
+        else:
+            where.append("ac.category = ?")
+            params.append(category)
+    if tag:
+        # tags 存为 JSON 数组，用 json_each 精确匹配，避免 LIKE 的通配符/引号问题
+        where.append(
+            "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(ac.tags) THEN ac.tags ELSE '[]' END) je "
+            "WHERE je.value = ?)"
+        )
+        params.append(str(tag).strip())
     if date_from:
         where.append("a.publish_ts >= ?")
         params.append(_date_to_ts(date_from))
     if date_to:
         where.append("a.publish_ts <= ?")
         params.append(_date_to_ts(date_to) + 86399)
+    for col, val, op in (
+        ("read_count", min_read, ">="), ("read_count", max_read, "<="),
+        ("like_count", min_like, ">="), ("wow_count", min_wow, ">="),
+        ("share_count", min_share, ">="), ("fav_count", min_fav, ">="),
+        ("comment_count", min_comment, ">="),
+    ):
+        if val is not None:
+            where.append(f"a.{col} {op} ?")
+            params.append(int(val))
     clause = ("WHERE " + " AND ".join(where)) if where else ""
+    sort_sql = SORTABLE_ARTICLE_FIELDS.get(sort or "", SORTABLE_ARTICLE_FIELDS["publish_ts"])
+    direction = "ASC" if str(order or "").lower() == "asc" else "DESC"
+    order_sql = f" ORDER BY {sort_sql} {direction}, a.id {direction}"
     with get_conn() as conn:
         total = conn.execute(
             "SELECT COUNT(*) AS c FROM articles a JOIN accounts ac ON ac.id=a.account_id " + clause,
             params,
         ).fetchone()["c"]
         rows = conn.execute(
-            _article_select()
-            + clause
-            + " ORDER BY a.publish_ts DESC, a.id DESC LIMIT ? OFFSET ?",
+            _article_select() + clause + order_sql + " LIMIT ? OFFSET ?",
             (*params, limit, offset),
         ).fetchall()
         ids: list[int] = []
@@ -380,7 +455,7 @@ def list_articles(
             id_rows = conn.execute(
                 "SELECT a.id FROM articles a JOIN accounts ac ON ac.id=a.account_id "
                 + clause
-                + " ORDER BY a.publish_ts DESC, a.id DESC",
+                + order_sql,
                 params,
             ).fetchall()
             ids = [int(r["id"]) for r in id_rows]
@@ -397,6 +472,21 @@ def list_articles(
     return out
 
 
+# 文章库可排序字段白名单（值直接拼进 ORDER BY，必须先过白名单）
+SORTABLE_ARTICLE_FIELDS = {
+    "publish_ts": "a.publish_ts",
+    "fetched_at": "a.fetched_at",
+    "updated_at": "a.updated_at",
+    "read_count": "a.read_count",
+    "like_count": "a.like_count",
+    "wow_count": "a.wow_count",
+    "share_count": "a.share_count",
+    "fav_count": "a.fav_count",
+    "comment_count": "a.comment_count",
+    "share_rate": "CASE WHEN a.read_count > 0 THEN 1.0 * a.share_count / a.read_count ELSE -1 END",
+}
+
+
 def _date_to_ts(value: str) -> int:
     """Parse yyyy-MM-dd (local) to unix timestamp; invalid -> 0."""
     try:
@@ -410,7 +500,7 @@ def _date_to_ts(value: str) -> int:
 def list_accounts() -> list[dict[str, Any]]:
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT ac.id, ac.name, ac.biz, COUNT(a.id) AS article_count, "
+            "SELECT ac.id, ac.name, ac.biz, ac.category, ac.tags, COUNT(a.id) AS article_count, "
             "COALESCE(MAX(a.publish_ts),0) AS latest_ts, COALESCE(SUM(a.read_count),0) AS read_sum, "
             "COALESCE(SUM(a.like_count),0) AS like_sum, COALESCE(SUM(a.wow_count),0) AS wow_sum, "
             "COALESCE(SUM(a.share_count),0) AS share_sum, COALESCE(SUM(a.fav_count),0) AS fav_sum, "
@@ -433,26 +523,55 @@ def list_accounts() -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for r in rows:
             d = dict(r)
+            d["category"] = str(d.get("category") or "").strip()
+            d["tags"] = _parse_tags(d.get("tags"))
             d["median_read"] = medians.get(int(d["id"]), 0.0)
             d["share_rate"] = round(float(d.get("share_sum") or 0) / float(d["read_sum"]) * 100, 2) if d.get("read_sum") else 0.0
             out.append(d)
         return out
 
 
-def update_account(account_id: int, name: str) -> dict[str, Any]:
-    """Rename an account. Raises ValueError when the name is empty or already used."""
-    name = (name or "").strip()
-    if not name:
-        raise ValueError("公众号名称不能为空")
+def update_account(
+    account_id: int,
+    name: str | None = None,
+    *,
+    category: str | None = None,
+    tags: Iterable[str] | str | None = None,
+) -> dict[str, Any]:
+    """Update an account's name, category and/or tags.
+
+    Raises ValueError when nothing to change, name is empty/duplicated or the
+    account does not exist. ``tags=None`` leaves tags unchanged.
+    """
+    sets: list[str] = []
+    vals: list[Any] = []
+    if name is not None:
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("公众号名称不能为空")
+        sets.append("name=?")
+        vals.append(name)
+    if category is not None:
+        sets.append("category=?")
+        vals.append(str(category or "").strip()[:40])
+    if tags is not None:
+        sets.append("tags=?")
+        vals.append(json.dumps(normalize_tags(tags), ensure_ascii=False))
+    if not sets:
+        raise ValueError("没有要修改的内容")
     with get_conn() as conn:
-        row = conn.execute("SELECT id FROM accounts WHERE name=? AND id<>?", (name, int(account_id))).fetchone()
-        if row:
-            raise ValueError(f"已存在同名公众号「{name}」")
-        cur = conn.execute("UPDATE accounts SET name=? WHERE id=?", (name, int(account_id)))
+        if name is not None:
+            row = conn.execute("SELECT id FROM accounts WHERE name=? AND id<>?", (name, int(account_id))).fetchone()
+            if row:
+                raise ValueError(f"已存在同名公众号「{name}」")
+        cur = conn.execute(f"UPDATE accounts SET {', '.join(sets)} WHERE id=?", (*vals, int(account_id)))
         if cur.rowcount == 0:
             raise ValueError("公众号不存在")
         out = conn.execute("SELECT * FROM accounts WHERE id=?", (int(account_id),)).fetchone()
-        return dict(out)
+        d = dict(out)
+        d["category"] = str(d.get("category") or "").strip()
+        d["tags"] = _parse_tags(d.get("tags"))
+        return d
 
 
 def account_article_ids(account_id: int) -> list[int]:

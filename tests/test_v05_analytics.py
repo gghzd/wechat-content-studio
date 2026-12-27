@@ -678,3 +678,124 @@ def test_remote_sync_local_config_push_and_dedupe(monkeypatch):
     finally:
         remote_sync.save_config(clear=True)
         session_store.clear_session()
+
+
+def test_article_library_sort_numeric_filters_and_capture_time():
+    """文章库：抓取时间字段、按列排序（含分享率计算列）、阅读等数值区间筛选、分类/标签精确筛选。"""
+    from fastapi.testclient import TestClient
+    import app as app_module
+
+    client = TestClient(app_module.app)
+    now = int(time.time())
+    name, acc = _account("排序筛选")
+    db.update_account(acc, category="科技", tags="头部, 日更")
+    a1 = _add(acc, "低阅读", 50, now - 3 * 86400, share=5, like=1, fav=2, comment=1)
+    a2 = _add(acc, "中阅读", 500, now - 2 * 86400, share=10, like=20, fav=8, comment=3)
+    a3 = _add(acc, "高阅读", 5000, now - 86400, share=50, like=30, fav=40, comment=9)
+    with db.get_conn() as conn:
+        conn.execute("UPDATE articles SET fetched_at=? WHERE id=?", (now - 7200, a1))
+        conn.execute("UPDATE articles SET fetched_at=? WHERE id=?", (now - 3600, a2))
+        conn.execute("UPDATE articles SET fetched_at=? WHERE id=?", (now - 600, a3))
+
+    def ids(**params):
+        params.setdefault("account", name)
+        r = client.get("/api/articles", params=params)
+        assert r.status_code == 200, r.text
+        return [x["id"] for x in r.json()["items"]]
+
+    # 默认仍按发布时间倒序
+    assert ids() == [a3, a2, a1]
+    # 数值列升 / 降序，且 ids（跨页全选）跟随同一排序
+    asc = client.get("/api/articles", params={"account": name, "sort": "read_count", "order": "asc"}).json()
+    assert [x["id"] for x in asc["items"]] == [a1, a2, a3] and asc["ids"] == [a1, a2, a3]
+    assert ids(sort="read_count", order="desc") == [a3, a2, a1]
+    assert ids(sort="like_count", order="desc") == [a3, a2, a1]
+    assert ids(sort="fav_count", order="asc") == [a1, a2, a3]
+    assert ids(sort="comment_count", order="desc") == [a3, a2, a1]
+    # 分享率是计算列：a1=10%、a2=2%、a3=1%
+    assert ids(sort="share_rate", order="desc") == [a1, a2, a3]
+    # 抓取时间排序与展示字段
+    fetched = client.get("/api/articles", params={"account": name, "sort": "fetched_at", "order": "asc"}).json()
+    assert [x["id"] for x in fetched["items"]] == [a1, a2, a3]
+    assert all(x.get("fetched_time") for x in fetched["items"])
+    # 非法排序字段回落到默认的发布时间（仅保留合法方向），不会被拼进 SQL
+    assert ids(sort="read_count; DROP TABLE articles", order="asc") == [a1, a2, a3]
+    assert ids(sort="read_count; DROP TABLE articles", order="bogus") == [a3, a2, a1]
+
+    # 数值筛选：阅读大于多少 / 区间 / 其他指标下限
+    assert ids(min_read=100) == [a3, a2]
+    assert ids(min_read=100, max_read=1000) == [a2]
+    assert ids(max_read=100) == [a1]
+    assert ids(min_like=20) == [a3, a2]
+    assert ids(min_share=10, min_fav=8) == [a3, a2]
+    assert ids(min_comment=5) == [a3]
+    assert ids(min_read=999999) == []
+
+    # 分类 / 标签筛选（标签精确匹配，不能被部分词命中）
+    assert ids(category="科技") == [a3, a2, a1]
+    assert ids(category="财经") == []
+    assert ids(category="__none__") == []
+    assert ids(tag="日更") == [a3, a2, a1]
+    assert ids(tag="头部") == [a3, a2, a1]
+    assert ids(tag="头") == []
+    assert ids(tag="日更", min_read=100, sort="read_count", order="desc") == [a3, a2]
+
+    # 文章详情也带抓取时间
+    detail = client.get(f"/api/articles/{a1}").json()
+    assert detail["fetched_at"] > 0 and detail["fetched_time"]
+
+
+def test_account_category_and_tags_management():
+    """公众号分类 / 标签：PATCH 局部更新、入库规范化、列表返回、前端入口。"""
+    from fastapi.testclient import TestClient
+    import app as app_module
+
+    client = TestClient(app_module.app)
+    name1, acc1 = _account("标签号一")
+    name2, acc2 = _account("标签号二")
+
+    r = client.patch(f"/api/accounts/{acc1}", json={"category": "  科技数码 ", "tags": "头部，日更, 头部 , #爆款"})
+    assert r.status_code == 200, r.text
+    acc = r.json()["account"]
+    assert acc["category"] == "科技数码"
+    assert acc["tags"] == ["头部", "日更", "爆款"]
+
+    # 只改标签时不覆盖名称与分类
+    r = client.patch(f"/api/accounts/{acc1}", json={"tags": ["对标", "对标", ""]})
+    acc = r.json()["account"]
+    assert acc["name"] == name1 and acc["category"] == "科技数码" and acc["tags"] == ["对标"]
+
+    # 只改分类时不动标签
+    r = client.patch(f"/api/accounts/{acc1}", json={"category": "个人成长"})
+    acc = r.json()["account"]
+    assert acc["category"] == "个人成长" and acc["tags"] == ["对标"]
+
+    # 重命名仍然可用且不丢分类 / 标签
+    r = client.patch(f"/api/accounts/{acc1}", json={"name": name1 + "-改"})
+    assert r.status_code == 200, r.text
+    acc = r.json()["account"]
+    assert acc["name"] == name1 + "-改" and acc["tags"] == ["对标"] and acc["category"] == "个人成长"
+
+    items = client.get("/api/accounts").json()["items"]
+    row1 = next(x for x in items if x["id"] == acc1)
+    row2 = next(x for x in items if x["id"] == acc2)
+    assert row1["category"] == "个人成长" and row1["tags"] == ["对标"]
+    assert row2["category"] == "" and row2["tags"] == []
+
+    # 空 payload / 不存在的账号 / 空名称都返回 400
+    assert client.patch(f"/api/accounts/{acc1}", json={}).status_code == 400
+    assert client.patch("/api/accounts/999999", json={"category": "x"}).status_code == 400
+    assert client.patch(f"/api/accounts/{acc1}", json={"name": "   "}).status_code == 400
+
+    # 清空分类与标签
+    r = client.patch(f"/api/accounts/{acc1}", json={"category": "", "tags": []})
+    assert r.status_code == 200
+    assert r.json()["account"]["category"] == "" and r.json()["account"]["tags"] == []
+
+    # 页面与脚本入口
+    page = client.get("/").text
+    for token in ("acc-tree", "tree-search", "f-tag", "f-min-read", "f-min-like", "acc-meta-mask", "am-category", "am-tags"):
+        assert token in page, token
+    js = client.get("/static/app.js").text
+    for token in ("renderAccountTree", "sortHeader", "openAccMetaModal", "NUM_FILTERS", "data-tree-account"):
+        assert token in js, token

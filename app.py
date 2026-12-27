@@ -110,8 +110,10 @@ class HistoryRequest(BaseModel):
     fetch_videos: bool = True
 
 
-class AccountRenameRequest(BaseModel):
-    name: str
+class AccountUpdateRequest(BaseModel):
+    name: str | None = None
+    category: str | None = None
+    tags: list[str] | str | None = None
 
 
 class AIConfigRequest(BaseModel):
@@ -150,6 +152,7 @@ def index():
 
 def _add_display_fields(item: dict[str, Any]) -> dict[str, Any]:
     item["publish_time"] = format_ts(int(item.get("publish_ts") or 0))
+    item["fetched_time"] = format_ts(int(item.get("fetched_at") or 0))
     return item
 
 
@@ -187,12 +190,21 @@ def api_accounts():
 
 
 @app.patch("/api/accounts/{account_id}")
-def api_account_rename(account_id: int, req: AccountRenameRequest):
+def api_account_update(account_id: int, req: AccountUpdateRequest):
+    if req.name is None and req.category is None and req.tags is None:
+        raise HTTPException(status_code=400, detail="没有要修改的内容（name / category / tags 至少传一个）")
     try:
-        acc = db.update_account(account_id, req.name)
+        acc = db.update_account(account_id, req.name, category=req.category, tags=req.tags)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    db.log("info", f"公众号重命名 #{account_id}: {acc['name']}")
+    changes: list[str] = []
+    if req.name is not None:
+        changes.append(f"重命名为「{acc['name']}」")
+    if req.category is not None:
+        changes.append("分类「" + (acc.get("category") or "未分类") + "」")
+    if req.tags is not None:
+        changes.append("标签 " + ("、".join(acc.get("tags") or []) or "（无）"))
+    db.log("info", f"公众号 #{account_id}：" + "，".join(changes))
     return {"account": acc}
 
 
@@ -214,14 +226,27 @@ def api_account_delete(account_id: int):
 def api_articles(
     q: str = "",
     account: str = "",
+    category: str = "",
+    tag: str = "",
     date_from: str | None = None,
     date_to: str | None = None,
+    min_read: int | None = Query(default=None, ge=0),
+    max_read: int | None = Query(default=None, ge=0),
+    min_like: int | None = Query(default=None, ge=0),
+    min_wow: int | None = Query(default=None, ge=0),
+    min_share: int | None = Query(default=None, ge=0),
+    min_fav: int | None = Query(default=None, ge=0),
+    min_comment: int | None = Query(default=None, ge=0),
+    sort: str = "",
+    order: str = "",
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     res = db.list_articles(
-        q=q, account=account, date_from=date_from, date_to=date_to,
-        limit=limit, offset=offset, include_ids=True,
+        q=q, account=account, category=category, tag=tag, date_from=date_from, date_to=date_to,
+        min_read=min_read, max_read=max_read, min_like=min_like, min_wow=min_wow,
+        min_share=min_share, min_fav=min_fav, min_comment=min_comment,
+        sort=sort, order=order, limit=limit, offset=offset, include_ids=True,
     )
     for it in res["items"]:
         _add_display_fields(it)
@@ -245,6 +270,8 @@ def api_article_detail(article_id: int):
         "url": art["url"],
         "publish_time": format_ts(int(art.get("publish_ts") or 0)),
         "publish_ts": art.get("publish_ts"),
+        "fetched_at": art.get("fetched_at", 0),
+        "fetched_time": format_ts(int(art.get("fetched_at") or 0)),
         "read_count": art.get("read_count", 0),
         "like_count": art.get("like_count", 0),
         "wow_count": art.get("wow_count", 0),

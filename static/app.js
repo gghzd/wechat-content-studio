@@ -18,7 +18,9 @@ const STATUS_LABELS = { queued: "排队中", running: "进行中", done: "已完
 const state = {
   view: "dashboard",
   accounts: [],
-  articles: { items: [], ids: [], total: 0, limit: 15, offset: 0 },
+  articles: { items: [], ids: [], total: 0, limit: 15, offset: 0, sort: "publish_ts", order: "desc", category: "", tag: "" },
+  treeCollapsed: new Set(),
+  accMeta: null,
   selected: new Set(),
   current: null,
   mcpLoaded: false,
@@ -136,8 +138,13 @@ function navigate(view) {
         const sel = $("#f-account");
         if (Array.from(sel.options).some((o) => o.value === state.pendingAccount)) sel.value = state.pendingAccount;
         state.pendingAccount = "";
+        state.articles.category = "";
+        state.articles.tag = "";
+        if ($("#f-tag")) $("#f-tag").value = "";
         clearArticleSelection();
+        state.articles.offset = 0;
       }
+      renderAccountTree();
       loadArticles();
     });
   }
@@ -582,16 +589,19 @@ async function loadAccountsPage() {
       <div class="stat"><div class="stat-label">${esc(label)}</div><div class="stat-value">${esc(val)}</div><div class="stat-note">${esc(note)}</div></div>`).join("");
 
     const table = $("#accounts-table");
+    state.accounts = items;
     if (!items.length) {
       table.innerHTML = '<tbody><tr><td><div class="empty">还没有公众号。去「采集中心」采集文章后会自动归并。</div></td></tr></tbody>';
       return;
     }
     table.innerHTML = `
-      <thead><tr><th>公众号</th><th class="num">文章</th><th class="num">有指标</th><th class="num">总阅读</th><th class="num">阅读中位数</th><th class="num">平均阅读</th><th class="num">分享率</th><th>最新发布</th><th>操作</th></tr></thead>
+      <thead><tr><th>公众号</th><th>分类</th><th>标签</th><th class="num">文章</th><th class="num">有指标</th><th class="num">总阅读</th><th class="num">阅读中位数</th><th class="num">平均阅读</th><th class="num">分享率</th><th>最新发布</th><th>操作</th></tr></thead>
       <tbody>${items.map((a) => `
         <tr>
           <td><div class="acc-cell"><div class="avatar">${esc((a.name || "?").slice(0, 1))}</div>
             <div class="acc-meta"><div class="account-name">${esc(a.name)}</div><div class="biz">${esc(a.biz || "无 biz")}</div></div></div></td>
+          <td>${a.category ? `<span class="tag tag-cat">${esc(a.category)}</span>` : '<span class="muted small">未分类</span>'}</td>
+          <td><div class="tag-list">${(a.tags || []).length ? a.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("") : '<span class="muted small">—</span>'}</div></td>
           <td class="num">${fmtNum(a.article_count)}</td>
           <td class="num">${fmtNum(a.metrics_count)}</td>
           <td class="num">${fmtNum(a.read_sum)}</td>
@@ -602,6 +612,7 @@ async function loadAccountsPage() {
           <td><div class="row-actions">
             <button class="icon-action" data-acc-profile="${a.id}" ${Number(a.article_count) ? "" : "disabled title='尚无文章'"}>画像</button>
             <button class="icon-action" data-acc-view="${esc(a.name)}">查看文章</button>
+            <button class="icon-action" data-acc-meta="${a.id}">分类/标签</button>
             <button class="icon-action" data-acc-rename="${a.id}" data-acc-name="${esc(a.name)}">重命名</button>
             <button class="icon-action danger" data-acc-del="${a.id}" data-acc-name="${esc(a.name)}" data-acc-count="${a.article_count}">删除</button>
           </div></td>
@@ -609,6 +620,63 @@ async function loadAccountsPage() {
   } catch (e) {
     toast(e.message, true);
   }
+}
+
+/* ============================================================
+ * Account category / tags modal
+ * ============================================================ */
+function parseTagInput(text) {
+  const out = [];
+  String(text || "").split(/[,，、;；\n]+/).forEach((raw) => {
+    const t = raw.trim().replace(/^#/, "").trim().slice(0, 24);
+    if (t && !out.includes(t) && out.length < 20) out.push(t);
+  });
+  return out;
+}
+
+function openAccMetaModal(accountId) {
+  const acc = (state.accounts || []).find((a) => Number(a.id) === Number(accountId));
+  if (!acc) return;
+  state.accMeta = { id: Number(accountId) };
+  $("#am-acc-name").textContent = acc.name;
+  $("#am-category").value = acc.category || "";
+  $("#am-tags").value = (acc.tags || []).join(", ");
+  const cats = Array.from(new Set((state.accounts || []).map((a) => (a.category || "").trim()).filter(Boolean)))
+    .sort((x, y) => x.localeCompare(y, "zh-CN"));
+  $("#am-cat-list").innerHTML = cats.map((c) => `<option value="${esc(c)}"></option>`).join("");
+  $("#am-cat-suggest").innerHTML = cats.length
+    ? '<span class="muted small">已有分类：</span>' + cats.map((c) => `<button type="button" class="tag tag-pick" data-am-cat="${esc(c)}">${esc(c)}</button>`).join("")
+    : '<span class="muted small">还没有分类，直接输入一个即可</span>';
+  const tags = Array.from(new Set((state.accounts || []).flatMap((a) => a.tags || [])))
+    .sort((x, y) => x.localeCompare(y, "zh-CN"));
+  $("#am-tag-suggest").innerHTML = tags.length
+    ? '<span class="muted small">已有标签：</span>' + tags.map((t) => `<button type="button" class="tag tag-pick" data-am-tag="${esc(t)}">${esc(t)}</button>`).join("")
+    : '<span class="muted small">还没有标签，输入后用逗号分隔多个</span>';
+  $("#acc-meta-mask").hidden = false;
+  $("#am-category").focus();
+}
+
+function closeAccMetaModal() {
+  const mask = $("#acc-meta-mask");
+  if (mask) mask.hidden = true;
+  state.accMeta = null;
+}
+
+async function saveAccMeta() {
+  if (!state.accMeta) return;
+  const id = state.accMeta.id;
+  const category = $("#am-category").value.trim();
+  const tags = parseTagInput($("#am-tags").value);
+  const btn = $("#am-save");
+  setLoading(btn, true, "保存中…");
+  try {
+    await api(`/api/accounts/${id}`, { method: "PATCH", body: { category, tags } });
+    toast("分类与标签已保存");
+    closeAccMetaModal();
+    loadAccounts();
+    loadAccountsPage();
+  } catch (e) { toast(e.message, true); }
+  finally { setLoading(btn, false); }
 }
 
 /* ============================================================
@@ -778,7 +846,123 @@ async function loadAccounts() {
       if (cur && withBiz.some((a) => a.biz.trim() === cur)) histSel.value = cur;
       else syncHistoryAccount();
     }
+    const tagSel = $("#f-tag");
+    if (tagSel) {
+      const tagCount = new Map();
+      items.forEach((a) => (a.tags || []).forEach((t) => tagCount.set(t, (tagCount.get(t) || 0) + 1)));
+      const allTags = Array.from(tagCount.keys()).sort((x, y) => x.localeCompare(y, "zh-CN"));
+      const curTag = tagSel.value || state.articles.tag || "";
+      tagSel.innerHTML = '<option value="">全部标签</option>' +
+        allTags.map((t) => `<option value="${esc(t)}">${esc(t)}（${tagCount.get(t)}）</option>`).join("");
+      tagSel.value = allTags.includes(curTag) ? curTag : "";
+      state.articles.tag = tagSel.value;
+    }
+    renderAccountTree();
   } catch (e) { /* ignore */ }
+}
+
+/* 左侧树状公众号目录：分类 → 账号，底部标签筛选；点击即筛选文章库 */
+function renderAccountTree() {
+  const box = $("#acc-tree");
+  if (!box) return;
+  const items = state.accounts || [];
+  const kw = (($("#tree-search") && $("#tree-search").value) || "").trim().toLowerCase();
+  const totalArticles = items.reduce((s, a) => s + Number(a.article_count || 0), 0);
+  const curAccount = $("#f-account") ? $("#f-account").value : "";
+  const curCategory = state.articles.category || "";
+  const curTag = ($("#f-tag") ? $("#f-tag").value : "") || state.articles.tag || "";
+  const hitKw = (a) => !kw || [a.name, a.category || "", ...(a.tags || [])].some((x) => String(x).toLowerCase().includes(kw));
+
+  const byCat = new Map();
+  items.forEach((a) => {
+    const c = (a.category || "").trim();
+    if (!byCat.has(c)) byCat.set(c, []);
+    byCat.get(c).push(a);
+  });
+  const cats = Array.from(byCat.keys()).sort((x, y) => {
+    if (!x) return 1;
+    if (!y) return -1;
+    return x.localeCompare(y, "zh-CN");
+  });
+
+  let html = `<button class="tree-item tree-root ${!curAccount && !curCategory && !curTag ? "active" : ""}" data-tree-all="1">
+      <span class="tree-ico">▦</span><span class="tree-label">全部文章</span><span class="tree-count">${fmtNum(totalArticles)}</span></button>`;
+
+  let shownGroups = 0;
+  for (const c of cats) {
+    const all = byCat.get(c);
+    const kwHitCat = !!kw && c.toLowerCase().includes(kw);
+    const accs = all.filter(hitKw);
+    if (kw && !kwHitCat && !accs.length) continue;
+    shownGroups += 1;
+    const key = c || "__none__";
+    const collapsed = state.treeCollapsed.has(key);
+    const count = all.reduce((s, a) => s + Number(a.article_count || 0), 0);
+    const shown = kw && !kwHitCat ? accs : all;
+    html += `<div class="tree-group">
+      <div class="tree-item tree-cat ${curCategory === key ? "active" : ""}" data-tree-cat="${esc(key)}" title="${esc(c || "未分类")}">
+        <span class="tree-toggle" data-tree-toggle="${esc(key)}" title="展开 / 收起">${collapsed ? "▸" : "▾"}</span>
+        <span class="tree-label">${esc(c || "未分类")}</span>
+        <span class="tree-count">${fmtNum(count)}</span>
+      </div>`;
+    if (!collapsed) {
+      html += '<div class="tree-children">';
+      if (!shown.length) html += '<div class="tree-empty muted small">无匹配公众号</div>';
+      shown.forEach((a) => {
+        const on = curAccount === a.name;
+        html += `<button class="tree-item tree-acc ${on ? "active" : ""}" data-tree-account="${esc(a.name)}" title="${esc(a.name)}">
+          <span class="tree-avatar">${esc((a.name || "?").slice(0, 1))}</span>
+          <span class="tree-label">${esc(a.name)}</span>
+          <span class="tree-count">${fmtNum(a.article_count)}</span></button>`;
+      });
+      html += "</div>";
+    }
+    html += "</div>";
+  }
+  if (!items.length) html += '<div class="tree-empty muted small">还没有公众号，去采集中心添加</div>';
+  else if (kw && !shownGroups) html += '<div class="tree-empty muted small">没有匹配的公众号</div>';
+
+  const tagCount = new Map();
+  items.forEach((a) => (a.tags || []).forEach((t) => tagCount.set(t, (tagCount.get(t) || 0) + 1)));
+  const tags = Array.from(tagCount.keys())
+    .sort((x, y) => x.localeCompare(y, "zh-CN"))
+    .filter((t) => !kw || t.toLowerCase().includes(kw) || items.some((a) => (a.tags || []).includes(t) && hitKw(a)));
+  if (tags.length) {
+    html += `<div class="tree-tags-head">标签</div><div class="tree-tags">` +
+      tags.map((t) => `<button class="tag tree-tag ${curTag === t ? "active" : ""}" data-tree-tag="${esc(t)}" title="筛选带此标签的公众号文章">${esc(t)}<span class="tree-count">${tagCount.get(t)}</span></button>`).join("") +
+      "</div>";
+  }
+  box.innerHTML = html;
+  const cnt = $("#tree-count");
+  if (cnt) cnt.textContent = `${cats.length} 组 · ${items.length} 个号`;
+  const note = $("#tree-note");
+  if (note) {
+    const missing = items.filter((a) => !(a.category || "").trim()).length;
+    note.textContent = items.length && missing
+      ? `还有 ${missing} 个号未分类，可在「公众号」页设置分类与标签。`
+      : "";
+  }
+}
+
+function applyTreeFilter(patch) {
+  if ("category" in patch) state.articles.category = patch.category || "";
+  if ("tag" in patch) {
+    state.articles.tag = patch.tag || "";
+    const tagSel = $("#f-tag");
+    if (tagSel) {
+      const has = Array.from(tagSel.options).some((o) => o.value === state.articles.tag);
+      tagSel.value = has ? state.articles.tag : "";
+      state.articles.tag = tagSel.value;
+    }
+  }
+  if ("account" in patch) {
+    const accSel = $("#f-account");
+    if (accSel) accSel.value = patch.account || "";
+  }
+  state.articles.offset = 0;
+  clearArticleSelection();
+  renderAccountTree();
+  loadArticles();
 }
 
 // 下拉选中的账号与手填的链接 / __biz 双向同步
@@ -793,16 +977,39 @@ function syncHistoryAccount() {
   sel.value = hit ? hit.biz.trim() : "";
 }
 
+const NUM_FILTERS = [
+  ["#f-min-read", "min_read", "阅读≥"],
+  ["#f-max-read", "max_read", "阅读≤"],
+  ["#f-min-like", "min_like", "赞≥"],
+  ["#f-min-wow", "min_wow", "推荐≥"],
+  ["#f-min-share", "min_share", "分享≥"],
+  ["#f-min-fav", "min_fav", "收藏≥"],
+  ["#f-min-comment", "min_comment", "评论≥"],
+];
+
 async function loadArticles() {
   const q = $("#f-q").value.trim();
   const account = $("#f-account").value;
   const from = $("#f-from").value;
   const to = $("#f-to").value;
-  const params = new URLSearchParams({ limit: state.articles.limit, offset: state.articles.offset });
+  const tagSel = $("#f-tag");
+  const tag = tagSel ? tagSel.value : (state.articles.tag || "");
+  state.articles.tag = tag;
+  const params = new URLSearchParams({
+    limit: state.articles.limit, offset: state.articles.offset,
+    sort: state.articles.sort, order: state.articles.order,
+  });
   if (q) params.set("q", q);
   if (account) params.set("account", account);
+  if (state.articles.category) params.set("category", state.articles.category);
+  if (tag) params.set("tag", tag);
   if (from) params.set("date_from", from);
   if (to) params.set("date_to", to);
+  NUM_FILTERS.forEach(([sel, key]) => {
+    const el = $(sel);
+    const v = el ? el.value.trim() : "";
+    if (v !== "") params.set(key, v);
+  });
   try {
     const data = await api("/api/articles?" + params.toString());
     state.articles.total = data.total;
@@ -813,6 +1020,26 @@ async function loadArticles() {
   } catch (e) { toast(e.message, true); }
 }
 
+function sortHeader(key, label) {
+  const active = state.articles.sort === key;
+  const ico = active ? (state.articles.order === "asc" ? "▲" : "▼") : "↕";
+  return `<button class="th-sort ${active ? "active" : ""}" data-sort="${key}" title="点击按「${label}」排序（再点切换升序 / 降序）">${label}<span class="sort-ico">${ico}</span></button>`;
+}
+
+function renderArticleFilterNote() {
+  const note = $("#f-active-note");
+  if (!note) return;
+  const bits = [];
+  if (state.articles.category) bits.push("分类：" + (state.articles.category === "__none__" ? "未分类" : state.articles.category));
+  if (state.articles.tag) bits.push("标签：" + state.articles.tag);
+  NUM_FILTERS.forEach(([sel, , label]) => {
+    const el = $(sel);
+    const v = el ? el.value.trim() : "";
+    if (v !== "") bits.push(`${label}${v}`);
+  });
+  note.textContent = bits.length ? "当前：" + bits.join(" · ") : "";
+}
+
 function renderArticles() {
   const { items, total, limit, offset } = state.articles;
   const table = $("#articles-table");
@@ -820,7 +1047,17 @@ function renderArticles() {
     table.innerHTML = '<tbody><tr><td><div class="empty">没有匹配的文章。可以调整筛选条件，或去「采集中心」新增文章。</div></td></tr></tbody>';
   } else {
     table.innerHTML = `
-      <thead><tr><th style="width:28px"></th><th>标题</th><th>公众号</th><th>发布时间</th><th class="num">阅读</th><th class="num">赞</th><th class="num">推荐</th><th class="num">分享</th><th class="num">收藏</th><th class="num">分享率</th><th class="num">评论数</th><th>来源</th><th>操作</th></tr></thead>
+      <thead><tr><th style="width:28px"></th><th>标题</th><th>公众号</th>
+        <th>${sortHeader("publish_ts", "发布时间")}</th>
+        <th>${sortHeader("fetched_at", "抓取时间")}</th>
+        <th class="num">${sortHeader("read_count", "阅读")}</th>
+        <th class="num">${sortHeader("like_count", "赞")}</th>
+        <th class="num">${sortHeader("wow_count", "推荐")}</th>
+        <th class="num">${sortHeader("share_count", "分享")}</th>
+        <th class="num">${sortHeader("fav_count", "收藏")}</th>
+        <th class="num">${sortHeader("share_rate", "分享率")}</th>
+        <th class="num">${sortHeader("comment_count", "评论数")}</th>
+        <th>来源</th><th>操作</th></tr></thead>
       <tbody>${items.map((r) => {
         const read = Number(r.read_count || 0);
         const shareRate = read ? (Number(r.share_count || 0) / read * 100) : 0;
@@ -831,6 +1068,7 @@ function renderArticles() {
             ${r.digest ? `<div class="digest">${esc(r.digest)}</div>` : ""}</td>
           <td class="nowrap">${esc(r.account_name || "")}</td>
           <td class="nowrap">${esc(fmtDate(r.publish_ts))}</td>
+          <td class="nowrap" title="${escAttr(r.fetched_time || "")}">${r.fetched_at ? esc(fmtDateTime(r.fetched_at)) : "—"}</td>
           <td class="num">${fmtNum(r.read_count)}</td><td class="num">${fmtNum(r.like_count)}</td>
           <td class="num">${fmtNum(r.wow_count)}</td><td class="num">${fmtNum(r.share_count)}</td>
           <td class="num">${fmtNum(r.fav_count)}</td><td class="num">${read ? fmtRate(shareRate) : "—"}</td><td class="num">${fmtNum(r.comment_count)}</td>
@@ -847,6 +1085,7 @@ function renderArticles() {
   $("#page-info").textContent = `共 ${total} 篇 · 第 ${page} / ${pages} 页`;
   $("#btn-prev").disabled = offset <= 0;
   $("#btn-next").disabled = offset + limit >= total;
+  renderArticleFilterNote();
   updateSelectionUI();
 }
 
@@ -988,6 +1227,7 @@ async function openDrawer(id) {
     $("#drawer-title").textContent = d.title || "（无标题）";
     const meta = [
       d.author ? "作者 " + d.author : "", d.publish_time || "时间未知",
+      d.fetched_time ? `抓取 ${d.fetched_time}` : "",
       `阅读 ${fmtNum(d.read_count)}`, `赞 ${fmtNum(d.like_count)}`, `推荐 ${fmtNum(d.wow_count)}`, `分享 ${fmtNum(d.share_count)}`,
       `收藏 ${fmtNum(d.fav_count)}`, `评论数 ${fmtNum(d.comment_count)}`,
       d.metrics_updated_time ? `指标更新 ${d.metrics_updated_time}` : "",
@@ -2229,6 +2469,8 @@ document.addEventListener("DOMContentLoaded", () => {
       state.profile.id = Number(accProfile.dataset.accProfile);
       navigate("profile");
     }
+    const accMeta = e.target.closest("[data-acc-meta]");
+    if (accMeta) openAccMetaModal(accMeta.dataset.accMeta);
     if (e.target.closest("#export-menu [data-export]")) {
       const em = $("#export-menu");
       if (em) em.open = false;
@@ -2288,15 +2530,90 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Articles filters
-  $("#btn-search").addEventListener("click", () => { clearArticleSelection(); state.articles.offset = 0; loadArticles(); });
+  const searchArticles = () => { clearArticleSelection(); state.articles.offset = 0; loadArticles(); };
+  $("#btn-search").addEventListener("click", searchArticles);
   $("#btn-reset").addEventListener("click", () => {
     $("#f-q").value = ""; $("#f-account").value = ""; $("#f-from").value = ""; $("#f-to").value = "";
+    if ($("#f-tag")) $("#f-tag").value = "";
+    NUM_FILTERS.forEach(([sel]) => { const el = $(sel); if (el) el.value = ""; });
+    state.articles.category = ""; state.articles.tag = "";
+    state.articles.sort = "publish_ts"; state.articles.order = "desc";
+    if ($("#tree-search")) $("#tree-search").value = "";
     clearArticleSelection();
-    state.articles.offset = 0; loadArticles();
+    state.articles.offset = 0;
+    renderAccountTree();
+    loadArticles();
   });
-  $("#f-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { clearArticleSelection(); state.articles.offset = 0; loadArticles(); } });
+  $("#f-q").addEventListener("keydown", (e) => { if (e.key === "Enter") searchArticles(); });
+  NUM_FILTERS.forEach(([sel]) => {
+    const el = $(sel);
+    if (el) el.addEventListener("keydown", (e) => { if (e.key === "Enter") searchArticles(); });
+  });
+  $("#f-account").addEventListener("change", () => {
+    state.articles.category = "";
+    state.articles.offset = 0;
+    clearArticleSelection();
+    renderAccountTree();
+    loadArticles();
+  });
+  const fTag = $("#f-tag");
+  if (fTag) fTag.addEventListener("change", () => {
+    state.articles.tag = fTag.value;
+    state.articles.offset = 0;
+    clearArticleSelection();
+    renderAccountTree();
+    loadArticles();
+  });
+  const treeSearch = $("#tree-search");
+  if (treeSearch) treeSearch.addEventListener("input", renderAccountTree);
+  const treeBox = $("#acc-tree");
+  if (treeBox) treeBox.addEventListener("click", (e) => {
+    const toggle = e.target.closest("[data-tree-toggle]");
+    if (toggle) {
+      const key = toggle.dataset.treeToggle;
+      if (state.treeCollapsed.has(key)) state.treeCollapsed.delete(key);
+      else state.treeCollapsed.add(key);
+      renderAccountTree();
+      return;
+    }
+    const item = e.target.closest("[data-tree-all],[data-tree-cat],[data-tree-account],[data-tree-tag]");
+    if (!item) return;
+    if (item.dataset.treeAll !== undefined) {
+      const accSel = $("#f-account");
+      if (accSel) accSel.value = "";
+      applyTreeFilter({ category: "", tag: "", account: "" });
+    } else if (item.dataset.treeCat !== undefined) {
+      applyTreeFilter({ category: item.dataset.treeCat, tag: "", account: "" });
+    } else if (item.dataset.treeAccount !== undefined) {
+      applyTreeFilter({ account: item.dataset.treeAccount, category: "", tag: "" });
+    } else if (item.dataset.treeTag !== undefined) {
+      const t = item.dataset.treeTag;
+      const next = state.articles.tag === t ? "" : t;
+      applyTreeFilter({ tag: next, category: "", account: "" });
+    }
+  });
   $("#btn-prev").addEventListener("click", () => { state.articles.offset = Math.max(0, state.articles.offset - state.articles.limit); loadArticles(); });
   $("#btn-next").addEventListener("click", () => { state.articles.offset += state.articles.limit; loadArticles(); });
+
+  // Account category / tags modal
+  $("#am-close").addEventListener("click", closeAccMetaModal);
+  $("#am-cancel").addEventListener("click", closeAccMetaModal);
+  $("#am-save").addEventListener("click", saveAccMeta);
+  $("#acc-meta-mask").addEventListener("click", (e) => { if (e.target.id === "acc-meta-mask") closeAccMetaModal(); });
+  $("#am-cat-suggest").addEventListener("click", (e) => {
+    const c = e.target.closest("[data-am-cat]");
+    if (c) $("#am-category").value = c.dataset.amCat;
+  });
+  $("#am-tag-suggest").addEventListener("click", (e) => {
+    const t = e.target.closest("[data-am-tag]");
+    if (!t) return;
+    const cur = parseTagInput($("#am-tags").value);
+    const tag = t.dataset.amTag;
+    const next = cur.includes(tag) ? cur.filter((x) => x !== tag) : [...cur, tag];
+    $("#am-tags").value = next.join(", ");
+  });
+  $("#am-tags").addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccMeta(); });
+  $("#am-category").addEventListener("keydown", (e) => { if (e.key === "Enter") saveAccMeta(); });
 
   $("#check-page").addEventListener("change", (e) => {
     const pageIds = state.articles.items.map((i) => i.id);
@@ -2323,6 +2640,19 @@ document.addEventListener("DOMContentLoaded", () => {
     updateSelectionUI();
   });
   $("#articles-table").addEventListener("click", async (e) => {
+    const sortEl = e.target.closest("[data-sort]");
+    if (sortEl) {
+      const key = sortEl.dataset.sort;
+      if (state.articles.sort === key) {
+        state.articles.order = state.articles.order === "desc" ? "asc" : "desc";
+      } else {
+        state.articles.sort = key;
+        state.articles.order = "desc";
+      }
+      state.articles.offset = 0;
+      loadArticles();
+      return;
+    }
     const quick = e.target.closest("[data-quick]");
     if (quick) { doExport([Number(quick.dataset.id)], [quick.dataset.quick], false, false); return; }
     const del = e.target.closest("[data-del]");
@@ -2358,7 +2688,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // Drawer
   $("#drawer-close").addEventListener("click", closeDrawer);
   $("#drawer-mask").addEventListener("click", closeDrawer);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("#acc-meta-mask").hidden) closeAccMetaModal();
+    else closeDrawer();
+  });
   $$(".drawer-tabs .tab").forEach((tab) => tab.addEventListener("click", () => showDrawerTab(tab.dataset.tab)));
   $$("[data-drawer-export]").forEach((btn) => btn.addEventListener("click", () => {
     if (!state.current) return;
