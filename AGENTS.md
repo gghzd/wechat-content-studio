@@ -1,6 +1,6 @@
 # AGENTS.md · 公众号研究台（WeChat Content Studio）
 
-本文件给接手的 AI 或开发者看：只凭本机资料就能继续改这个工具。项目版本见 `collector/config.py` 的 `APP_VERSION`（当前 0.5.1），作者常量也在那里。
+本文件给接手的 AI 或开发者看：只凭本机资料就能继续改这个工具。项目版本见 `collector/config.py` 的 `APP_VERSION`（当前 0.6.0），作者常量也在那里。
 
 ## 目标
 

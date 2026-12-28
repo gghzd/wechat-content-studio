@@ -15,7 +15,7 @@ HOST = os.environ.get("WX_COLLECTOR_HOST", "127.0.0.1")
 PORT = int(os.environ.get("WX_COLLECTOR_PORT", "8765"))
 
 APP_NAME = "WeChat Article Collector"
-APP_VERSION = "0.5.1"
+APP_VERSION = "0.6.0"
 
 # Author / maintainer metadata (shown in README, UI footer and API meta).
 AUTHOR_NAME = "刚刚好知道"
