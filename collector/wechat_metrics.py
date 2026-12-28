@@ -61,6 +61,32 @@ class MetricsError(Exception):
         self.code = code
 
 
+# WeChat answers temporary frequency control with ret=-6 (profile_ext) or
+# ret=200013 "freq limit" (getappmsgext / comment). These are NOT expired
+# sessions: reopening articles or hammering retries makes the risk of a ban
+# worse, so keep the code and wording clearly distinct from "session_expired".
+RATE_LIMIT_RET_CODES = {-6, 200013}
+_RATE_LIMIT_HINTS = (
+    "freq limit", "freq_limit", "freq control", "too frequent", "too many request",
+    "操作频繁", "操作过于频繁", "访问过于频繁", "请求频繁", "请求过于频繁",
+)
+RATE_LIMIT_TIP = (
+    "微信提示操作频繁，属临时频控，不是会话或 key 过期，不用重开文章或刷新会话；"
+    "请稍后再试（建议等 10~30 分钟），期间别反复点击重试，以免触发更严的风控或封号。"
+)
+
+
+def looks_like_rate_limit(ret: Any = None, text: str = "") -> bool:
+    """Whether a WeChat response is temporary frequency control rather than an expired session."""
+    try:
+        if ret is not None and ret != "" and int(str(ret).strip()) in RATE_LIMIT_RET_CODES:
+            return True
+    except (TypeError, ValueError):
+        pass
+    low = str(text or "").lower()
+    return any(h in low for h in _RATE_LIMIT_HINTS)
+
+
 # ---------------------------------------------------------------------------
 # cURL / raw request parsing
 # ---------------------------------------------------------------------------
@@ -601,22 +627,31 @@ class WeChatMetricsClient:
             "Referer": creds.get("final_url") or creds.get("article_url") or "https://mp.weixin.qq.com/",
         }
         attempts: list[dict[str, Any]] = []
+
+        def reject_if_rate_limited(err_text: str) -> None:
+            if looks_like_rate_limit(text=err_text):
+                raise MetricsError(
+                    f"getappmsgext 返回限流提示（{err_text}）：{RATE_LIMIT_TIP}",
+                    "rate_limited",
+                )
+
         # Attempt 1: modern style — POST with token in query, article ids in form body.
-        q1 = {k: params[k] for k in ("appmsg_token", "x5", "wx_header", "f", "pass_ticket", "key", "uin", "wxtoken", "devicetype", "clientversion", "version") if params.get(k)}
-        payload, err = self._try_metrics(f"{MP_BASE}/mp/getappmsgext", "POST", q1, body, api_headers)
-        attempts.append({"style": "post_body", "ok": payload is not None, "error": err})
-        if payload is not None:
-            return payload, {"attempts": attempts, "params": {k: v for k, v in params.items() if k not in session_store.PARAM_KEYS}}
         # Attempt 2: all params in query via GET.
-        payload, err = self._try_metrics(f"{MP_BASE}/mp/getappmsgext", "GET", params, None, api_headers)
-        attempts.append({"style": "get_query", "ok": payload is not None, "error": err})
-        if payload is not None:
-            return payload, {"attempts": attempts, "params": {k: v for k, v in params.items() if k not in session_store.PARAM_KEYS}}
         # Attempt 3: all params in query via POST.
-        payload, err = self._try_metrics(f"{MP_BASE}/mp/getappmsgext", "POST", params, body, api_headers)
-        attempts.append({"style": "post_all", "ok": payload is not None, "error": err})
-        if payload is not None:
-            return payload, {"attempts": attempts, "params": {k: v for k, v in params.items() if k not in session_store.PARAM_KEYS}}
+        q1 = {k: params[k] for k in ("appmsg_token", "x5", "wx_header", "f", "pass_ticket", "key", "uin", "wxtoken", "devicetype", "clientversion", "version") if params.get(k)}
+        styles = (
+            ("post_body", "POST", q1, body),
+            ("get_query", "GET", params, None),
+            ("post_all", "POST", params, body),
+        )
+        err = ""
+        for style, method, query, form in styles:
+            payload, err = self._try_metrics(f"{MP_BASE}/mp/getappmsgext", method, query, form, api_headers)
+            attempts.append({"style": style, "ok": payload is not None, "error": err})
+            if payload is not None:
+                return payload, {"attempts": attempts, "params": {k: v for k, v in params.items() if k not in session_store.PARAM_KEYS}}
+            # Frequency control is temporary: trying other encodings only burns requests.
+            reject_if_rate_limited(err or "")
         last = err or "未知错误"
         # With a stale token WeChat still answers HTTP 200 / ret=0 but omits "appmsgstat"
         # entirely (only ads/album info come back), so a missing appmsgstat is treated
@@ -706,7 +741,10 @@ class WeChatMetricsClient:
         base = payload.get("base_resp") if isinstance(payload.get("base_resp"), dict) else {}
         ret = _as_int(base.get("ret")) if base.get("ret") not in (None, "") else _as_int(payload.get("ret"))
         if ret not in (None, 0):
-            raise MetricsError(f"评论接口返回错误：{_api_error_text(payload, resp.text)}", "session_expired")
+            err_text = _api_error_text(payload, resp.text)
+            if looks_like_rate_limit(ret, err_text):
+                raise MetricsError(f"评论接口返回限流提示（{err_text}）：{RATE_LIMIT_TIP}", "rate_limited")
+            raise MetricsError(f"评论接口返回错误：{err_text}", "session_expired")
         comments, total = extract_comments(payload)
         return comments, total, payload
 
@@ -810,6 +848,10 @@ def refresh_article(article_id: int, *, include_comments: bool = False, client: 
             db.save_metrics(int(article_id), metrics, source=result["source"], raw=payload, ts=ts)
             result["metrics"] = metrics
         except MetricsError as exc:
+            # Frequency control is temporary and rate-limit sensitive: surface it
+            # instead of silently falling back or retrying other requests.
+            if exc.code == "rate_limited":
+                raise
             if page_metrics:
                 db.save_metrics(int(article_id), page_metrics, source="page", ts=int(time.time()))
                 result["metrics"] = page_metrics
@@ -857,6 +899,7 @@ def refresh_articles(
     ok = 0
     expired_streak = 0
     stopped = False
+    stopped_reason = "会话失效，已停止后续请求"
     cancelled = False
     total = len(ids)
 
@@ -878,7 +921,7 @@ def refresh_articles(
                 cancelled = True
                 stopped = True
             if stopped:
-                results.append({"ok": False, "article_id": aid, "error": "任务已取消" if cancelled else "会话失效，已停止后续请求",
+                results.append({"ok": False, "article_id": aid, "error": "任务已取消" if cancelled else stopped_reason,
                                 "code": "cancelled" if cancelled else "skipped"})
                 emit(idx + 1, current=f"文章 #{aid}", message="任务已取消" if cancelled else "已停止后续请求",
                      stage="cancelled" if cancelled else "refresh")
@@ -905,7 +948,12 @@ def refresh_articles(
             except MetricsError as exc:
                 results.append({"ok": False, "article_id": aid, "error": str(exc), "code": exc.code})
                 db.log("warn", f"文章 #{aid} 刷新失败（{exc.code}）：{str(exc)[:240]}")
-                if exc.code == "session_expired":
+                if exc.code == "rate_limited":
+                    # Stop the whole batch on first frequency-control signal instead
+                    # of hammering WeChat article by article.
+                    stopped = True
+                    stopped_reason = "微信提示操作频繁，已停止后续请求（避免触发风控）"
+                elif exc.code == "session_expired":
                     expired_streak += 1
                     if expired_streak >= max_consecutive_expired:
                         stopped = True

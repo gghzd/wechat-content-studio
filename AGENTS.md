@@ -31,7 +31,7 @@
 
 ```bash
 cd ~/Desktop/Dev/wechat-article-collector
-.venv/bin/python -m pytest -q tests/      # 当前 68 passed
+.venv/bin/python -m pytest -q tests/      # 当前 71 passed
 ```
 
 改了启动器/安装器时补跑 `tests/test_install.py`；改了分析口径时跑 `tests/test_v05_analytics.py`。
@@ -64,6 +64,6 @@ cd ~/Desktop/Dev/wechat-article-collector
 ## 接续入口
 
 1. 先读 `README.md`（功能、API、口径、备份恢复）与 `CHANGELOG.md`（已实现功能）。
-2. 改代码前跑一遍 `pytest`，确认基线 68 passed；跑 `git status` 确认工作区干净。
+2. 改代码前跑一遍 `pytest`，确认基线 71 passed；跑 `git status` 确认工作区干净。
 3. 需要微信会话才能实测的接口，用隔离数据验证，不打印、不提交真实 token。
 4. 需要登记到 LifeOS 工具清单时，用 `~/Desktop/Dev/Scripts/tool-registry/register.py wechat-article-collector`（先预览再 `--apply`，根目录 `tool.json` 的字段变化时同步）。

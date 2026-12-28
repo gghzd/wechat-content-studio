@@ -134,6 +134,11 @@ def _request_page(
         data = resp.json()
     except Exception:
         snippet = text[:120].replace("\n", " ")
+        if wechat_metrics.looks_like_rate_limit(text=text):
+            raise HistoryError(
+                f"历史消息接口返回了频控页面（HTTP {resp.status_code}）：{snippet}。{wechat_metrics.RATE_LIMIT_TIP}",
+                "rate_limited",
+            )
         raise HistoryError(
             f"历史消息接口没有返回 JSON（HTTP {resp.status_code}）：{snippet}。会话可能已过期或触发了验证，请回电脑版微信重新打开一篇文章刷新会话后再试。",
             "session_expired",
@@ -143,6 +148,14 @@ def _request_page(
     ret = data.get("ret")
     if ret not in (None, 0, "0"):
         msg = data.get("errmsg") or ""
+        # ret=-6 (and any "freq limit"/"操作频繁" reply) is temporary frequency
+        # control, NOT an expired key: telling the user to reopen the article
+        # or refresh the session only invites repeated retries and a ban risk.
+        if wechat_metrics.looks_like_rate_limit(ret, str(msg)):
+            raise HistoryError(
+                f"历史消息接口返回 ret={ret} {msg}：{wechat_metrics.RATE_LIMIT_TIP}",
+                "rate_limited",
+            )
         code = "session_expired" if any(x in str(msg).lower() for x in ("session", "login", "ticket", "key")) or ret in (200003, 200040) else "api"
         tip = "；会话或 key 已过期，请在电脑版微信重新打开一篇文章后在「互动数据」页刷新会话" if code == "session_expired" else ""
         if str(ret) == "-3":
@@ -391,7 +404,7 @@ def collect_account_history(
             except wechat_metrics.MetricsError as exc:
                 results.append({"ok": False, "url": entry["url"], "title": entry["title"], "error": str(exc), "code": exc.code})
                 db.log("warn", f"历史文章采集失败（{exc.code}）：{entry['title']} -> {str(exc)[:200]}")
-                if exc.code in ("blocked", "session_expired"):
+                if exc.code in ("blocked", "session_expired", "rate_limited"):
                     stopped = f"已停止后续请求（{exc.code}）：{exc}"
                 emit(stage="articles", done=i + 1, total=total_items, ok=ok, failed=(i + 1) - ok,
                      current=entry["title"], message=str(exc)[:160])

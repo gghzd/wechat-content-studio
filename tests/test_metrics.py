@@ -884,3 +884,91 @@ def test_remote_push_merges_biz_keys_cache():
     assert merged["key_biz"] == "MzPushB=="
     assert merged["biz_keys"]["MzPushA=="]["key"] == "PA"
     assert merged["biz_keys"]["MzPushB=="]["key"] == "PB"
+
+
+def test_history_ret_minus_6_is_rate_limit_not_session_expired():
+    """ret=-6 是微信临时频控，不能提示成会话过期让人反复重开文章或刷新会话。"""
+    from collector import account_history
+
+    acc_a = db.upsert_account("账号甲-RATELIMIT", "MzRateA==")
+    acc_b = db.upsert_account("账号乙-RATELIMIT", "MzRateB==")
+    try:
+        session_store.merge_session(wechat_metrics.extract_session_from_request(
+            "GET", "https://mp.weixin.qq.com/s?__biz=MzRateA==&mid=1&idx=1&key=RATE-A&pass_ticket=PT&uin=U",
+            {"cookie": "wap_sid2=H; wxuin=1"},
+        ), source="test")
+        session_store.merge_session(wechat_metrics.extract_session_from_request(
+            "GET", "https://mp.weixin.qq.com/s?__biz=MzRateB==&mid=2&idx=1&key=RATE-B&pass_ticket=PT&uin=U",
+            {"cookie": "wap_sid2=H; wxuin=1"},
+        ), source="test")
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            # 故意带上 key 字样：ret=-6 必须优先按频控处理，不能被误判成会话过期
+            return httpx.Response(200, json={"ret": -6, "errmsg": "key freq limit"})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        with pytest.raises(account_history.HistoryError) as exc:
+            account_history.fetch_account_history("MzRateA==", max_pages=1, delay_range=(0, 0), client=client)
+        msg = str(exc.value)
+        assert exc.value.code == "rate_limited"
+        assert "操作频繁" in msg and "临时频控" in msg and "稍后再试" in msg
+        assert "不是会话" in msg and "重开文章" in msg
+        assert "重新打开一篇文章后在「互动数据」页刷新会话" not in msg
+        # 频控不是 key 失效：缓存 key 不能被清掉
+        st = session_store.get_session()
+        assert "MzRateA==" in st["biz_keys"] and "MzRateB==" in st["biz_keys"]
+    finally:
+        db.delete_account(acc_a)
+        db.delete_account(acc_b)
+
+
+def test_history_freq_limit_html_page_is_rate_limited():
+    from collector import account_history
+
+    session_store.merge_session({"cookie": "wap_sid2=H", "params": {"pass_ticket": "PT", "key": "K", "uin": "U"}}, source="test")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html><body>操作频繁，请稍后再试</body></html>",
+                              headers={"content-type": "text/html"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    with pytest.raises(account_history.HistoryError) as exc:
+        account_history.fetch_account_history("MzRateHtml==", max_pages=1, delay_range=(0, 0), client=client)
+    assert exc.value.code == "rate_limited"
+    assert "操作频繁" in str(exc.value) and "临时频控" in str(exc.value)
+
+
+def test_getappmsgext_freq_limit_is_rate_limited_and_stops_batch():
+    """getappmsgext 命中频控时不换编码重试、不回落页面，并立即停止整批刷新。"""
+    ids = []
+    for n in range(3):
+        url = f"https://mp.weixin.qq.com/s?__biz=MzFreq==&mid=80{n}&idx=1&sn=s80{n}"
+        ids.append(_save_article(f"频控测试{n}", url, biz="MzFreq==", mid=str(800 + n), idx="1", sn=f"s80{n}"))
+
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/s":
+            return httpx.Response(200, text=_page_html(biz="MzFreq==", mid="800", sn="s800", token="TOK_FREQ", read=10, like=1, wow=0),
+                                  headers={"content-type": "text/html"})
+        return httpx.Response(200, json={"base_resp": {"ret": 200013, "err_msg": "freq limit"}})
+
+    session_store.merge_session({"cookie": "wap_sid2=abc", "params": {"pass_ticket": "pt", "key": "k", "uin": "u"}}, source="test")
+    real_client = wechat_metrics.WeChatMetricsClient
+    transport = httpx.MockTransport(handler)
+
+    def factory(*a, **k):
+        k["transport"] = transport
+        return real_client(*a, **k)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(wechat_metrics, "WeChatMetricsClient", factory)
+        res = wechat_metrics.refresh_articles(ids, include_comments=False, delay_range=(0, 0))
+
+    assert res["ok"] == 0 and res["failed"] == 3
+    assert [r.get("code") for r in res["results"]] == ["rate_limited", "skipped", "skipped"]
+    assert "操作频繁" in res["results"][0]["error"] and "临时频控" in res["results"][0]["error"]
+    assert "操作频繁" in res["results"][1]["error"]
+    assert calls.count("/mp/getappmsgext") == 1
+    assert calls.count("/s") == 1
